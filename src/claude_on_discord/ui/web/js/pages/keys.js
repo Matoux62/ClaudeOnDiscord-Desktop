@@ -38,7 +38,7 @@ export function mount(root) {
 
   const keyRow = (k, active) => h("div", { class: "row" },
     h("div", { class: "grow" },
-      h("div", { class: "row" }, h("span", { class: "title ellipsis" }, k.label), active && h("span", { class: "tag" }, "Active")),
+      h("div", { class: "row" }, h("span", { class: "title ellipsis" }, k.label), active && h("span", { class: "tag on" }, "Active")),
       h("div", { class: "muted small" }, `${k.hint}, added on ${new Date(k.added * 1000).toLocaleDateString("en", { dateStyle: "medium" })}`)),
     !active && button("Use", async () => update(await call("activate_key", k.id))),
     button("Test", async () => { await call("check_key", k.id); toast(`"${k.label}" works.`); }, { kind: "quiet" }),
