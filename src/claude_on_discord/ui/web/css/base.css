@@ -167,6 +167,10 @@ button.author:hover { text-decoration: underline; }
 .prompt-editor { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; padding: 20px 24px; min-width: 0; height: 100vh; }
 .prompt-editor > textarea { height: 100%; resize: none; padding: 16px 18px; font-size: 14.5px; line-height: 1.65; background: var(--panel); }
 .prompt-editor > textarea[readonly] { color: var(--muted); }
+.try { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.try .row { grid-column: 1 / -1; }
+.try textarea { height: 96px; resize: none; }
+.result { height: 96px; overflow-y: auto; padding: 9px 12px; border-radius: 8px; background: var(--raised); white-space: pre-wrap; user-select: text; overflow-wrap: anywhere; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .tag.on { background: var(--accent); color: var(--on-accent); }
 

@@ -482,5 +482,14 @@ class BotController:
         self._last_timeout = time.monotonic()
         self.hub.log("bot", f"{request.name} is timed out for {request.minutes} min: {request.reason}")
 
+    def try_prompt(self, system: str, sample: str) -> str:
+        lines = sample.strip().splitlines()
+        if not lines:
+            raise BotError('Write a sample conversation, one message per line ("Paul: hi").')
+        author = lines[-1].split("] ", 1)[-1].split(":", 1)[0].strip()[:40]
+        context = Context(transcript=sample.strip(), now=now_sentence(datetime.now().astimezone()),
+                          mention_author=author)
+        return self._call(self.brain.reply(context, system), timeout=200.0)[0]
+
     def check_key(self, secret: str) -> None:
         self._call(check_key(secret), timeout=45.0)

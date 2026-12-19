@@ -178,3 +178,7 @@ class Api:
     def activate_prompt(self, kind: str, name: str) -> dict:
         self._prompts.select(kind, name)
         return self._prompts.public()
+
+    @endpoint
+    def try_prompt(self, text: str, sample: str) -> str:
+        return self._bot.try_prompt(text, sample)

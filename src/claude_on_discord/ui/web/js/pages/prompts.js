@@ -2,6 +2,7 @@ import { call, state } from "../api.js";
 import { ask, button, h } from "../dom.js";
 
 const SAVE_DELAY_MS = 600;
+const SAMPLE = "[21:02] Lea: who's up for a game tonight\n[21:03] Paul: Claude are you in or do you have another excuse?";
 
 export function mount(root) {
   const kind = "text";
@@ -15,10 +16,18 @@ export function mount(root) {
   const status = h("span", { class: "muted small", role: "status" });
   const area = h("textarea", { "aria-label": "Prompt", spellcheck: "false", oninput: schedule, onblur: flush });
 
+  const sample = h("textarea", { "aria-label": "Sample conversation", value: SAMPLE, spellcheck: "false" });
+  const result = h("div", { class: "result muted" }, "Claude's reply will show up here.");
+  const tryPanel = h("section", { class: "try" },
+    h("div", { class: "row" }, h("h2", {}, "Try it"),
+      h("span", { class: "muted small grow" }, "Nothing is sent to Discord."),
+      button("Run", tryIt, { icon: "spark" })),
+    sample, result);
+
   root.append(h("div", { class: "prompts" },
     h("nav", { class: "prompt-list", "aria-label": "Prompts" },
       list, button("New prompt", () => create("My prompt", ""), { icon: "plus", kind: "quiet" })),
-    h("div", { class: "prompt-editor" }, h("div", {}, head, help), area)));
+    h("div", { class: "prompt-editor" }, h("div", {}, head, help), area, tryPanel)));
 
   const library = () => state.prompts[kind];
   const prompt = () => library().prompts.find((p) => p.name === name) ?? library().prompts[0];
@@ -108,6 +117,17 @@ export function mount(root) {
     await flush();
     state.prompts = await call("activate_prompt", kind, name);
     draw();
+  }
+
+  async function tryIt() {
+    result.className = "result muted";
+    result.textContent = "Claude is writing…";
+    try {
+      result.textContent = (await call("try_prompt", area.value, sample.value)) || "(empty reply)";
+      result.className = "result";
+    } catch (e) {
+      result.textContent = e.message;
+    }
   }
 
   draw();

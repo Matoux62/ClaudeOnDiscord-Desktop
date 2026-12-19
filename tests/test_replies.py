@@ -30,8 +30,9 @@ class FakeBrain:
         self.gate = threading.Event()
         self.gate.set()
 
-    async def reply(self, ctx):
+    async def reply(self, ctx, system=None):
         self.contexts.append(ctx)
+        self.system = system
         while not self.gate.is_set():
             await asyncio.sleep(0.005)
         if isinstance(self.answer, Exception):
@@ -303,3 +304,12 @@ def test_review_can_drop_the_timeout(world, monkeypatch):
     w.bot.resolve_intercept(item["id"], "ok", False)
     wait_until(lambda: sent(w) == ["ok"])
     paul.timeout_for.assert_not_called()
+
+
+def test_try_prompt_sends_nothing_to_discord(world):
+    w = world
+    assert w.bot.try_prompt("be nice", "[21:00] Lea: yo\n[21:01] Paul: Claude: you in?") == "hi"
+    assert w.brain.contexts[0].mention_author == "Paul" and w.brain.system == "be nice"
+    assert sent(w) == []
+    with pytest.raises(BotError, match="sample"):
+        w.bot.try_prompt("x", " ")

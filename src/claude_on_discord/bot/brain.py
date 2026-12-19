@@ -112,12 +112,12 @@ class ClaudeBrain:
             self._client_secret = secret
         return self._client
 
-    def request_params(self, ctx: Context) -> dict:
+    def request_params(self, ctx: Context, system: str | None = None) -> dict:
         name = self._settings.get("bot_name")
         params: dict = {
             "model": self._settings.get("claude_model"),
             "max_tokens": _MAX_TOKENS,
-            "system": render(self._prompts.get(TEXT), name),
+            "system": render(system or self._prompts.get(TEXT), name),
             "messages": [{"role": "user", "content": build_user_message(ctx, name)}],
             "output_config": {"effort": self._settings.get("effort")},
         }
@@ -127,9 +127,9 @@ class ClaudeBrain:
             params["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         return params
 
-    async def reply(self, ctx: Context) -> tuple[str, TimeoutRequest | None]:
+    async def reply(self, ctx: Context, system: str | None = None) -> tuple[str, TimeoutRequest | None]:
         client = self._get_client()
-        params = self.request_params(ctx)
+        params = self.request_params(ctx, system)
         try:
             if params["model"] in _FALLBACK_MODELS:
                 response = await client.beta.messages.create(**params, **_FALLBACK_ARGS)
