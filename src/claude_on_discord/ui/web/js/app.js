@@ -2,10 +2,12 @@ import { ready, refresh } from "./api.js";
 import { h, icon } from "./dom.js";
 import { applyTheme } from "./theme.js";
 import * as home from "./pages/home.js";
+import * as keys from "./pages/keys.js";
 import * as settings from "./pages/settings.js";
 
 const PAGES = {
   home: ["Home", "home", home],
+  keys: ["Keys", "key", keys],
   settings: ["Settings", "settings", settings],
 };
 

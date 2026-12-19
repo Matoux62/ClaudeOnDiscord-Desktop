@@ -1,6 +1,8 @@
 const ICONS = {
   home: "M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  key: "M14.5 13.5a4.5 4.5 0 1 0-4-4L4 16v4h4v-2h2v-2h2zM16 8h.01",
+  external: "M14 5h5v5M19 5l-8 8M17 14v5H5V7h5",
   check: "M5 12.5 10 17 19 7",
   warn: "M12 4 2.5 20h19zM12 10v4M12 17h.01",
 };
@@ -38,4 +40,41 @@ export function toast(text, kind = "ok") {
   const el = h("div", { class: `toast ${kind}` }, icon(kind === "ok" ? "check" : "warn"), h("div", {}, text));
   document.getElementById("toasts").append(el);
   setTimeout(() => el.remove(), kind === "ok" ? 3000 : 8000);
+}
+
+export function button(label, onclick, { icon: name, kind = "" } = {}) {
+  const el = h("button", {
+    class: `btn ${kind}`, type: "button",
+    onclick: async () => {
+      el.disabled = true;
+      try {
+        await onclick();
+      } catch (e) {
+        toast(e.message, "bad");
+      } finally {
+        el.disabled = false;
+      }
+    },
+  }, name && icon(name), label);
+  return el;
+}
+
+export function ask({ title, text, fields = [], confirm, danger = false }) {
+  return new Promise((resolve) => {
+    const inputs = fields.map((f) => h("input", { type: f.type || "text", autocomplete: "off", spellcheck: "false" }));
+    let result = null;
+    const dialog = h("dialog", { onclose: () => { dialog.remove(); resolve(result); } },
+      h("form", {
+        method: "dialog",
+        onsubmit: () => { result = Object.fromEntries(fields.map((f, i) => [f.name, inputs[i].value])); },
+      },
+      h("h2", {}, title),
+      text && h("p", { class: "muted" }, text),
+      fields.map((f, i) => h("label", { class: "field" }, h("span", {}, f.label), inputs[i])),
+      h("div", { class: "actions" },
+        h("button", { class: "btn quiet", type: "button", onclick: () => dialog.close() }, "Cancel"),
+        h("button", { class: `btn ${danger ? "danger" : "primary"}`, type: "submit" }, confirm))));
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }

@@ -6,6 +6,7 @@ from pathlib import Path
 
 APP_NAME = "Claude on Discord"
 FROZEN = bool(getattr(sys, "frozen", False))
+APP_ID = "ClaudeOnDiscordDesktop" if FROZEN else "ClaudeOnDiscordDesktop-dev"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "ui" / "web"
@@ -34,3 +35,4 @@ def _data_dir() -> Path:
 
 DATA_DIR = _data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
+KEYS_FILE = DATA_DIR / "keys.json"
