@@ -24,9 +24,14 @@ def setup_logging() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog=config.APP_NAME)
     parser.add_argument(windows.BACKGROUND_FLAG, action="store_true", help="start with the window hidden")
+    parser.add_argument("--quit", action="store_true", help="close the running app")
     args = parser.parse_args()
 
     instance = windows.SingleInstance()
+    if args.quit:
+        if not instance.first:
+            instance.quit_first()
+        return
     if not instance.first:
         instance.signal("show")
         return
@@ -39,6 +44,7 @@ def main() -> None:
         from .application import Application
         application = Application(args.background)
         instance.on_signal("show", application.show)
+        instance.on_signal("quit", application.quit)
         application.run()
     except Exception:
         log.exception("Unexpected stop")

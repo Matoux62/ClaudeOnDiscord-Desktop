@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import sys
 import threading
+import time
 import winreg
 from collections.abc import Callable
 from ctypes import wintypes
@@ -24,7 +25,11 @@ _kernel32.CreateEventW.restype = wintypes.HANDLE
 _kernel32.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
 _kernel32.SetEvent.argtypes = [wintypes.HANDLE]
 _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+_kernel32.OpenMutexW.restype = wintypes.HANDLE
+_kernel32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 _ERROR_ALREADY_EXISTS = 183
+_SYNCHRONIZE = 0x00100000
 _INFINITE = 0xFFFFFFFF
 
 
@@ -45,6 +50,18 @@ class SingleInstance:
             while _kernel32.WaitForSingleObject(self._events[name], _INFINITE) == 0:
                 callback()
         threading.Thread(target=wait, name=f"signal-{name}", daemon=True).start()
+
+    def quit_first(self, timeout: float = 15.0) -> None:
+        self.signal("quit")
+        # The mutex exists as long as any process holds it, this one included.
+        _kernel32.CloseHandle(self._mutex)
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            handle = _kernel32.OpenMutexW(_SYNCHRONIZE, False, config.APP_ID)
+            if not handle:
+                return
+            _kernel32.CloseHandle(handle)
+            time.sleep(0.1)
 
 
 def colorref(rgb: str) -> int:
