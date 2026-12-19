@@ -76,7 +76,7 @@ CTX = Context(transcript="[21:00] Paul: yo", mention_author="Paul")
 
 def test_reply(api, brain, credentials):
     credentials.add_key("a", KEY_A)
-    assert asyncio.run(brain.reply(CTX)) == "hi"
+    assert asyncio.run(brain.reply(CTX)) == ("hi", None)
     (sent,) = api.requests
     assert sent["system"].startswith("You are Claude,")
     assert "[21:00] Paul: yo" in sent["messages"][0]["content"]
@@ -119,3 +119,26 @@ def test_selected_effort_is_used(api, brain, credentials, settings):
     settings.update({"effort": "low"})
     asyncio.run(brain.reply(CTX))
     assert api.requests[0]["output_config"] == {"effort": "low"}
+
+
+def timeout_call(member="Paul", minutes=5):
+    return {"type": "tool_use", "id": "t1", "name": "timeout_member",
+            "input": {"member": member, "minutes": minutes, "reason": "rude"}}
+
+
+def test_timeout_is_only_offered_for_allowed_members(api, brain, credentials):
+    credentials.add_key("a", KEY_A)
+    asyncio.run(brain.reply(CTX))
+    assert "tools" not in api.requests[0] and "timeout_member" not in api.requests[0]["system"]
+    api.content = [{"type": "text", "text": "bye"}, timeout_call()]
+    text, timeout = asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2})))
+    assert (text, timeout.user_id, timeout.minutes) == ("bye", 2, 5)
+    assert api.requests[1]["tools"][0]["input_schema"]["properties"]["member"]["enum"] == ["Paul"]
+    assert "Timeouts" in api.requests[1]["system"]
+
+
+@pytest.mark.parametrize("call", [timeout_call("Owner"), timeout_call(minutes=60)])
+def test_invalid_timeouts_are_ignored(api, brain, credentials, call):
+    credentials.add_key("a", KEY_A)
+    api.content = [{"type": "text", "text": "bye"}, call]
+    assert asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2}))) == ("bye", None)

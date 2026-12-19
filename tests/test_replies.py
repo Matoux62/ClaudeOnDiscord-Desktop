@@ -9,7 +9,7 @@ import discord
 import pytest
 
 from claude_on_discord.bot import controller as module
-from claude_on_discord.bot.brain import BrainError
+from claude_on_discord.bot.brain import BrainError, TimeoutRequest
 from claude_on_discord.bot.controller import BotController, BotError
 
 ME = NS(id=1, display_name="ClaudeBot", bot=True)
@@ -26,6 +26,7 @@ class FakeBrain:
     def __init__(self):
         self.contexts = []
         self.answer = "hi"
+        self.timeout = None
         self.gate = threading.Event()
         self.gate.set()
 
@@ -35,7 +36,7 @@ class FakeBrain:
             await asyncio.sleep(0.005)
         if isinstance(self.answer, Exception):
             raise self.answer
-        return self.answer
+        return self.answer, self.timeout
 
 
 class Typing:
@@ -53,6 +54,19 @@ def world(settings, credentials, names, hub, monkeypatch):
     bot = BotController(settings, credentials, names, brain, hub)
     guild = MagicMock()
     guild.id, guild.owner_id = 10, 999
+    guild.me.top_role = 5
+    members = {}
+
+    def member(uid, name="Paul", role=1, admin=False):
+        m = MagicMock(spec=discord.Member)
+        m.id, m.display_name, m.name, m.bot, m.timed_out = uid, name, name.lower(), False, False
+        m.guild, m.top_role = guild, role
+        m.guild_permissions = discord.Permissions(administrator=admin)
+        m.timeout_for = AsyncMock()
+        members[uid] = m
+        return m
+    guild.get_member = members.get
+    guild.fetch_member = AsyncMock(return_value=None)
     channel = MagicMock(spec=discord.TextChannel)
     channel.id, channel.name, channel.guild = 11, "general", guild
     channel.send = AsyncMock()
@@ -87,8 +101,8 @@ def world(settings, credentials, names, hub, monkeypatch):
             bot._maybe_auto_reply(m)
         bot._call(run())
 
-    yield NS(receive=receive, bot=bot, brain=brain, channel=channel, guild=guild, history=history, message=message,
-             settings=settings, hub=hub)
+    yield NS(member=member, receive=receive, bot=bot, brain=brain, channel=channel, guild=guild, history=history,
+             message=message, settings=settings, hub=hub)
     bot.loop.call_soon_threadsafe(bot.loop.stop)
 
 
@@ -227,3 +241,65 @@ def test_memory_reset_hides_older_messages(world):
     w.bot.react("11")
     wait_until(lambda: sent(w))
     assert "new story" in w.brain.contexts[0].transcript and "old story" not in w.brain.contexts[0].transcript
+
+
+def test_timeout_targets_exclude_protected_members(world):
+    w = world
+    w.member(2, "Paul")
+    w.member(3, "Admin", admin=True)
+    w.member(4, "Mod", role=5)
+    w.member(999, "Owner")
+    for uid, name in ((2, "Paul"), (3, "Admin"), (4, "Mod"), (999, "Owner")):
+        w.message("yo", uid=uid, name=name)
+    w.bot.react("11")
+    wait_until(lambda: sent(w))
+    assert w.brain.contexts[0].timeout_targets == {"Paul": 2}
+
+
+def test_timeout_is_applied_once_per_cooldown(world):
+    w = world
+    paul = w.member(2)
+    w.brain.timeout = TimeoutRequest(2, "Paul", 1, "rude")
+    w.message("you suck", mention=True)
+    for count in (1, 2):
+        w.bot.react("11")
+        wait_until(lambda n=count: len(sent(w)) == n and not w.bot._reacting)
+    paul.timeout_for.assert_called_once()
+    assert paul.timeout_for.call_args.args[0].total_seconds() == 60
+    assert "skipped" in " ".join(logs(w))
+
+
+def test_timeout_rights_are_checked_again(world):
+    w = world
+    w.brain.timeout = TimeoutRequest(2, "Paul", 1, "rude")
+    admin = w.member(2, admin=True)
+    w.message("you suck")
+    w.bot.react("11")
+    wait_until(lambda: sent(w))
+    admin.timeout_for.assert_not_called()
+
+
+def test_timeouts_can_be_turned_off(world):
+    w = world
+    w.member(2)
+    w.settings.update({"timeout_enabled": False})
+    w.message("yo")
+    w.bot.react("11")
+    wait_until(lambda: sent(w))
+    assert not w.brain.contexts[0].timeout_targets
+
+
+def test_review_can_drop_the_timeout(world, monkeypatch):
+    w = world
+    monkeypatch.setattr(module, "_TYPING_AFTER_REVIEW", 0.0)
+    w.settings.update({"intercept_replies": True})
+    w.brain.timeout = TimeoutRequest(2, "Paul", 5, "rude")
+    paul = w.member(2)
+    w.message("you suck")
+    w.bot.react("11")
+    wait_until(lambda: w.bot.state()["intercepts"])
+    (item,) = w.bot.state()["intercepts"]
+    assert item["timeout"] == "Time out Paul for 5 min (rude)"
+    w.bot.resolve_intercept(item["id"], "ok", False)
+    wait_until(lambda: sent(w) == ["ok"])
+    paul.timeout_for.assert_not_called()

@@ -92,7 +92,9 @@ function bot() {
         (v) => save({ effort: v }), "Thinking")),
     setting("Messages read", "How many channel messages Claude reads before it replies.", [range, count]),
     setting("Review before sending", "Every reply waits for your approval, and you can edit it.",
-      toggle(state.settings.intercept_replies, (on) => save({ intercept_replies: on }), "Review before sending")));
+      toggle(state.settings.intercept_replies, (on) => save({ intercept_replies: on }), "Review before sending")),
+    setting("Timeouts", "Claude can mute someone who insults it for 1 or 5 minutes. The bot needs the \"Time out members\" permission.",
+      toggle(state.settings.timeout_enabled, (on) => save({ timeout_enabled: on }), "Timeouts")));
 }
 
 function data() {

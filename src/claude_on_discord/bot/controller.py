@@ -5,7 +5,8 @@ import contextlib
 import itertools
 import logging
 import threading
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 from typing import Any
 
 import aiohttp
@@ -15,7 +16,7 @@ from ..core.credentials import CredentialStore
 from ..core.events import EventHub
 from ..core.names import NameStore
 from ..core.settings import Settings
-from .brain import BrainError, ClaudeBrain, Context, check_key
+from .brain import BrainError, ClaudeBrain, Context, TimeoutRequest, check_key
 from .text import contains_name, message_view, now_sentence, readable, transcript_line
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ _OWN_LOOKBACK = 60
 _OWN_OLDER_MAX = 8
 _AUTO_PAUSE = 3.0
 _TYPING_AFTER_REVIEW = 2.0
+_TIMEOUT_COOLDOWN = 15.0
 
 
 class BotError(RuntimeError):
@@ -51,6 +53,8 @@ class BotController:
         self._auto_channels: set[int] = set()
         self._intercepts: dict[int, tuple[dict, asyncio.Future]] = {}
         self._intercept_ids = itertools.count(1)
+        self._last_timeout = -_TIMEOUT_COOLDOWN
+        self._warned_guilds: set[int] = set()
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run_loop, name="bot", daemon=True).start()
 
@@ -109,20 +113,23 @@ class BotController:
 
     async def _run_session(self) -> None:
         token = self.credentials.discord_token()
-        content = True
+        content = members = True
         self._retry_in = _RETRY_MIN
         while True:
             self._set_status("connecting", "Connecting…")
             try:
-                await self._run_client(token, content)
+                await self._run_client(token, content, members)
             except discord.LoginFailure:
                 self._set_status("error", "Discord rejected the token. Replace it in the Keys page.", bot=None)
                 return
             except discord.PrivilegedIntentsRequired:
-                if not content:
+                if members:
+                    members = False
+                elif content:
+                    content = False
+                else:
                     self._set_status("error", "Discord refused the connection (intents).", bot=None)
                     return
-                content = False
                 continue
             except (OSError, aiohttp.ClientError) as exc:
                 log.warning("Discord is unreachable: %s", exc)
@@ -132,10 +139,11 @@ class BotController:
             self._set_status("retrying", f"Offline, retrying in {wait:.0f} s")
             await asyncio.sleep(wait)
 
-    async def _run_client(self, token: str, content: bool) -> None:
+    async def _run_client(self, token: str, content: bool, members: bool) -> None:
         intents = discord.Intents.none()
         intents.guilds = intents.guild_messages = True
         intents.message_content = content
+        intents.members = members
         self.client = client = discord.Client(intents=intents, allowed_mentions=discord.AllowedMentions.none())
         self._register_handlers(client)
         try:
@@ -275,7 +283,8 @@ class BotController:
         bot = self._status["bot"]
         if not bot:
             raise BotError("Connect the bot first.")
-        permissions = discord.Permissions(view_channel=True, send_messages=True, read_message_history=True)
+        permissions = discord.Permissions(view_channel=True, send_messages=True, read_message_history=True,
+                                          moderate_members=True)
         return discord.utils.oauth_url(int(bot["id"]), permissions=permissions, scopes=("bot",))
 
     def react(self, channel_id: str) -> None:
@@ -365,33 +374,39 @@ class BotController:
             mention_author=self._name_of(target.author) if target else None,
             last_is_mine=target is None and not since_me,
             own_older=own_older[-_OWN_OLDER_MAX:],
+            timeout_targets=await self._timeout_targets(channel.guild, [m.author.id for m in since_me]),
         )
         # Discord would keep showing the typing indicator during the review, so it only appears afterwards.
         review = self.settings.get("intercept_replies")
         async with contextlib.nullcontext() if review else channel.typing():
-            text = await self.brain.reply(context)
+            text, timeout = await self.brain.reply(context)
         if not text:
             self.hub.log("warn", f"#{channel.name}: Claude had nothing to say.")
             return
         if review:
-            text = await self._intercept(channel, target, text)
-            if text is None:
+            decision = await self._intercept(channel, target, text, timeout)
+            if decision is None:
                 self.hub.log("info", f"#{channel.name}: reply canceled, nothing was sent.")
                 return
+            text, keep_timeout = decision
+            timeout = timeout if keep_timeout else None
             async with channel.typing():
                 await asyncio.sleep(_TYPING_AFTER_REVIEW)
+        if timeout:
+            await self._apply_timeout(channel.guild, timeout)
         reference = target.to_reference(fail_if_not_exists=False) if target else None
         await channel.send(text, reference=reference, mention_author=False)
         self.hub.log("bot", f"#{channel.name}: {text}")
 
     async def _intercept(self, channel: discord.TextChannel, target: discord.Message | None,
-                         text: str) -> str | None:
+                         text: str, timeout: TimeoutRequest | None) -> tuple[str, bool] | None:
         iid = next(self._intercept_ids)
         now = datetime.now().astimezone()
         data = {
             "id": iid, "channel": str(channel.id), "channel_name": channel.name, "text": text,
             "author": self._name_of(target.author) if target else "",
             "quote": readable(target, self._name_of, now)[:300] if target else "",
+            "timeout": f"Time out {timeout.name} for {timeout.minutes} min ({timeout.reason})" if timeout else "",
         }
         future = asyncio.get_running_loop().create_future()
         self._intercepts[iid] = (data, future)
@@ -402,7 +417,7 @@ class BotController:
             del self._intercepts[iid]
             self.hub.emit("intercept_done", id=iid)
 
-    def resolve_intercept(self, intercept_id: int, text: str | None) -> None:
+    def resolve_intercept(self, intercept_id: int, text: str | None, keep_timeout: bool = True) -> None:
         if text is not None:
             text = text.strip()
             if not text:
@@ -414,8 +429,58 @@ class BotController:
             entry = self._intercepts.get(intercept_id)
             if entry is None or entry[1].done():
                 raise BotError("This reply is no longer waiting.")
-            entry[1].set_result(text)
+            entry[1].set_result(None if text is None else (text, keep_timeout))
         self._call(run())
+
+    @staticmethod
+    async def _member(guild: discord.Guild, user_id: int) -> discord.Member | None:
+        member = guild.get_member(user_id)
+        if member is None:
+            with contextlib.suppress(discord.HTTPException):
+                member = await guild.fetch_member(user_id)
+        return member
+
+    @staticmethod
+    def _can_timeout(member: discord.Member | None) -> bool:
+        if member is None or member.bot or member.timed_out:
+            return False
+        guild = member.guild
+        return not (member.id == guild.owner_id or member.guild_permissions.administrator
+                    or member.top_role >= guild.me.top_role)
+
+    async def _timeout_targets(self, guild: discord.Guild, user_ids: list[int]) -> dict[str, int]:
+        if not self.settings.get("timeout_enabled"):
+            return {}
+        if not guild.me.guild_permissions.moderate_members:
+            if guild.id not in self._warned_guilds:
+                self._warned_guilds.add(guild.id)
+                self.hub.log("warn", f'Claude cannot time anyone out on "{guild.name}": the bot needs the '
+                                     '"Time out members" permission.')
+            return {}
+        targets: dict[str, int] = {}
+        for uid in dict.fromkeys(user_ids):
+            member = await self._member(guild, uid)
+            if self._can_timeout(member):
+                name = self._name_of(member)
+                targets[f"{name} ({member.name})" if name in targets else name] = uid
+        return targets
+
+    async def _apply_timeout(self, guild: discord.Guild, request: TimeoutRequest) -> None:
+        if time.monotonic() - self._last_timeout < _TIMEOUT_COOLDOWN:
+            self.hub.log("warn", f"Timeout of {request.name} skipped: another one just happened.")
+            return
+        # Rights may have changed while Claude was writing or while the reply was under review.
+        member = await self._member(guild, request.user_id)
+        if not self._can_timeout(member):
+            self.hub.log("warn", f"{request.name} cannot be timed out.")
+            return
+        try:
+            await member.timeout_for(timedelta(minutes=request.minutes), reason=f"{request.reason} (by Claude)")
+        except discord.HTTPException as exc:
+            self.hub.log("error", f"Could not time out {request.name}: {exc.text or exc}")
+            return
+        self._last_timeout = time.monotonic()
+        self.hub.log("bot", f"{request.name} is timed out for {request.minutes} min: {request.reason}")
 
     def check_key(self, secret: str) -> None:
         self._call(check_key(secret), timeout=45.0)

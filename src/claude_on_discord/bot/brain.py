@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import anthropic
 
 from ..core.credentials import CredentialStore
-from ..core.prompts import DEFAULT_TEXT, render
+from ..core.prompts import DEFAULT_MODERATION, DEFAULT_TEXT, render
 from ..core.settings import Settings
 
 # Thinking counts toward this limit, so a low value could leave no room for the reply.
@@ -17,9 +17,20 @@ _FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
 _FALLBACK_ARGS = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 _DISCORD_LIMIT = 1900
 
+TIMEOUT_TOOL = "timeout_member"
+TIMEOUT_MINUTES = (1, 5)
+
 
 class BrainError(RuntimeError):
     pass
+
+
+@dataclass
+class TimeoutRequest:
+    user_id: int
+    name: str
+    minutes: int
+    reason: str
 
 
 @dataclass
@@ -29,6 +40,40 @@ class Context:
     mention_author: str | None = None
     last_is_mine: bool = False
     own_older: list[str] | None = None
+    timeout_targets: dict[str, int] | None = None
+
+
+def timeout_tool(names: list[str]) -> dict:
+    return {
+        "name": TIMEOUT_TOOL,
+        "description": ("Mutes someone on the Discord server (they can no longer write or talk) for 1 or 5 minutes. "
+                        "Only use it if this person insults you or really talks to you badly, following the timeout "
+                        "rules of the system prompt. It does nothing else."),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "member": {"type": "string", "enum": names, "description": "Who to time out."},
+                "minutes": {"type": "integer", "enum": list(TIMEOUT_MINUTES),
+                            "description": "Usually 1, or 5 if they insist or really go too far."},
+                "reason": {"type": "string", "description": "Short reason, for the Discord audit log."},
+            },
+            "required": ["member", "minutes", "reason"],
+            "additionalProperties": False,
+        },
+    }
+
+
+def parse_timeout(content: list, targets: dict[str, int] | None) -> TimeoutRequest | None:
+    for block in content:
+        if not targets or block.type != "tool_use" or block.name != TIMEOUT_TOOL:
+            continue
+        data = block.input if isinstance(block.input, dict) else {}
+        name, minutes = data.get("member"), data.get("minutes")
+        if name not in targets or minutes not in TIMEOUT_MINUTES:
+            return None
+        reason = str(data.get("reason") or "").strip()[:200] or "Was rude to the bot"
+        return TimeoutRequest(targets[name], name, int(minutes), reason)
+    return None
 
 
 def build_user_message(ctx: Context, bot_name: str) -> str:
@@ -68,15 +113,20 @@ class ClaudeBrain:
 
     def request_params(self, ctx: Context) -> dict:
         name = self._settings.get("bot_name")
-        return {
+        params: dict = {
             "model": self._settings.get("claude_model"),
             "max_tokens": _MAX_TOKENS,
             "system": render(DEFAULT_TEXT, name),
             "messages": [{"role": "user", "content": build_user_message(ctx, name)}],
             "output_config": {"effort": self._settings.get("effort")},
         }
+        if ctx.timeout_targets:
+            params["system"] += "\n\n" + render(DEFAULT_MODERATION, name)
+            params["tools"] = [timeout_tool(list(ctx.timeout_targets))]
+            params["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
+        return params
 
-    async def reply(self, ctx: Context) -> str:
+    async def reply(self, ctx: Context) -> tuple[str, TimeoutRequest | None]:
         client = self._get_client()
         params = self.request_params(ctx)
         try:
@@ -89,7 +139,11 @@ class ClaudeBrain:
         if response.stop_reason == "refusal":
             raise BrainError("Claude declined to answer this conversation.")
         text = "".join(b.text for b in response.content if b.type == "text").strip()
-        return _strip_prefix(text, self._settings.get("bot_name"))[:_DISCORD_LIMIT]
+        text = _strip_prefix(text, self._settings.get("bot_name"))[:_DISCORD_LIMIT]
+        timeout = parse_timeout(response.content, ctx.timeout_targets)
+        if timeout and not text:
+            text = f"{timeout.name}, {timeout.minutes} min \N{WAVING HAND SIGN}"
+        return text, timeout
 
 
 def _strip_prefix(text: str, bot_name: str) -> str:

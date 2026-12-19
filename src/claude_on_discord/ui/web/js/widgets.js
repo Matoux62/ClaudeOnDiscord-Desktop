@@ -6,13 +6,15 @@ function interceptCard(item) {
     value: item.text, maxlength: 2000, "aria-label": "Claude's reply",
     onkeydown: (e) => { if (e.key === "Enter" && e.ctrlKey) send.click(); },
   });
-  const send = button("Send", () => call("resolve_intercept", item.id, area.value), {
+  const keep = item.timeout && h("input", { type: "checkbox", checked: true });
+  const send = button("Send", () => call("resolve_intercept", item.id, area.value, keep ? keep.checked : true), {
     kind: "primary", icon: "send", title: "Ctrl+Enter",
   });
   return h("section", { class: "intercept", "data-intercept": item.id },
     h("h2", {}, `Reply to review in #${item.channel_name}`),
     item.quote && h("div", { class: "quote" }, `${item.author}: ${item.quote}`),
     area,
+    keep && h("label", { class: "check" }, keep, item.timeout),
     h("div", { class: "row" }, send,
       button("Original text", () => { area.value = item.text; }, { kind: "quiet" }),
       h("span", { class: "grow" }),

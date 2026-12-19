@@ -28,9 +28,9 @@ def bot(settings, credentials, names, hub):
     controller.tokens = []
     controller.failures = []
 
-    async def run_client(token, content):
+    async def run_client(token, content, members):
         controller.tokens.append(token)
-        controller.content = content
+        controller.intents = (content, members)
         if controller.failures:
             raise controller.failures.pop(0)
         await asyncio.Event().wait()
@@ -125,12 +125,12 @@ def test_guilds_list_visible_channels_in_order(bot):
     assert bot.state()["guilds"] == []
 
 
-def test_missing_content_intent_is_dropped(bot):
+def test_missing_intents_are_dropped_one_by_one(bot):
     bot.credentials.set_discord_token(TOKEN)
-    bot.failures = [discord.PrivilegedIntentsRequired(0)]
+    bot.failures = [discord.PrivilegedIntentsRequired(0), discord.PrivilegedIntentsRequired(0)]
     bot.connect()
-    wait_until(lambda: len(bot.tokens) == 2)
-    assert bot.running and bot.content is False
+    wait_until(lambda: len(bot.tokens) == 3)
+    assert bot.running and bot.intents == (False, False)
 
 
 def test_open_channel_requires_a_connection(bot):

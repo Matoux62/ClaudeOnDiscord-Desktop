@@ -20,6 +20,7 @@ DEFAULTS: dict[str, Any] = {
     "history_limit": 15,
     "intercept_replies": False,
     "memory_reset_at": None,
+    "timeout_enabled": True,
     "last_guild": "",
     "last_channel": "",
 }
@@ -89,6 +90,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "history_limit": _history,
     "intercept_replies": _bool,
     "memory_reset_at": _timestamp,
+    "timeout_enabled": _bool,
     "last_guild": _id,
     "last_channel": _id,
 }
