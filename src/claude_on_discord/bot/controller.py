@@ -67,7 +67,7 @@ class BotController:
         return self._session is not None and not self._session.done()
 
     def state(self) -> dict:
-        return {"status": dict(self._status)}
+        return {"status": dict(self._status), "guilds": self._guilds()}
 
     async def _connect(self) -> None:
         if not self.running:
@@ -79,6 +79,7 @@ class BotController:
             await asyncio.gather(self._session, return_exceptions=True)
             self._session = None
         self._set_status("off", "Offline", bot=None)
+        self.hub.emit("guilds", guilds=[])
 
     def _set_status(self, state: str, text: str, **extra: Any) -> None:
         self._status.update(state=state, text=text, **extra)
@@ -120,6 +121,10 @@ class BotController:
             self._retry_in = _RETRY_MIN
             self._set_status("online", "Online", bot={
                 "id": str(me.id), "name": me.display_name, "avatar": me.display_avatar.with_size(128).url})
+            self.hub.emit("guilds", guilds=self._guilds())
+
+        async def guilds_changed(*_: Any) -> None:
+            self.hub.emit("guilds", guilds=self._guilds())
 
         @client.event
         async def on_ready() -> None:
@@ -133,6 +138,27 @@ class BotController:
         async def on_disconnect() -> None:
             if self.client is client and self._status["state"] == "online":
                 self._set_status("retrying", "Reconnecting…")
+
+        for name in ("on_guild_join", "on_guild_remove", "on_guild_channel_create", "on_guild_channel_delete",
+                     "on_guild_channel_update"):
+            setattr(client, name, guilds_changed)
+
+    def _guilds(self) -> list[dict]:
+        client = self.client
+        if client is None or not client.is_ready():
+            return []
+        result = []
+        for guild in sorted(client.guilds, key=lambda g: g.name.lower()):
+            channels = []
+            for ch in sorted(guild.text_channels,
+                             key=lambda c: (c.category.position if c.category else -1, c.position)):
+                perms = ch.permissions_for(guild.me)
+                if perms.view_channel:
+                    channels.append({"id": str(ch.id), "name": ch.name, "topic": ch.topic or "",
+                                     "category": ch.category.name if ch.category else "",
+                                     "writable": perms.send_messages and perms.read_message_history})
+            result.append({"id": str(guild.id), "name": guild.name, "channels": channels})
+        return result
 
     def check_key(self, secret: str) -> None:
         self._call(brain.check_key(secret), timeout=45.0)

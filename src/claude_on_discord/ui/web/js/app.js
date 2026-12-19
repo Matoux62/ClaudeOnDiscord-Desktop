@@ -1,12 +1,14 @@
 import { call, ready, refresh, state } from "./api.js";
 import { button, h, icon, toast } from "./dom.js";
 import { applyTheme } from "./theme.js";
+import * as channels from "./pages/channels.js";
 import * as home from "./pages/home.js";
 import * as keys from "./pages/keys.js";
 import * as settings from "./pages/settings.js";
 
 const PAGES = {
   home: ["Home", "home", home],
+  channels: ["Channels", "chat", channels],
   keys: ["Keys", "key", keys],
   settings: ["Settings", "settings", settings],
 };
@@ -16,12 +18,14 @@ const sidebar = document.getElementById("sidebar");
 const root = document.getElementById("page");
 const botCard = h("div", { class: "bot-card" });
 let current = "home";
+let mounted = null;
 
 function go(name) {
+  mounted?.unmount?.();
   current = name;
   root.replaceChildren();
   root.scrollTop = 0;
-  PAGES[name][2].mount(root);
+  mounted = PAGES[name][2].mount(root) ?? null;
   for (const item of sidebar.querySelectorAll(".nav")) {
     if (item.dataset.page === name) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -59,10 +63,14 @@ async function poll() {
       state.seq = seq;
     }
     for (const { kind, data } of events) {
-      if (kind !== "status") continue;
-      state.status = data;
-      drawBot();
-      if (data.state === "error") toast(data.text, "bad");
+      if (kind === "status") {
+        state.status = data;
+        drawBot();
+        if (data.state === "error") toast(data.text, "bad");
+      } else if (kind === "guilds") {
+        state.guilds = data.guilds;
+      }
+      mounted?.on?.(kind, data);
     }
   } catch (e) {
     console.error(e);

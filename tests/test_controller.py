@@ -1,5 +1,6 @@
 import asyncio
 import time
+from types import SimpleNamespace as NS
 
 import aiohttp
 import discord
@@ -17,6 +18,10 @@ def wait_until(condition, timeout=5.0):
     while not condition():
         assert time.monotonic() < end, "timed out"
         time.sleep(0.005)
+
+
+def states(bot):
+    return [e["data"]["state"] for e in bot.hub.poll(0)["events"] if e["kind"] == "status"]
 
 
 @pytest.fixture
@@ -50,7 +55,7 @@ def test_connect_twice_then_disconnect(bot):
     assert bot.tokens == [TOKEN] and bot.running
     bot.disconnect()
     assert not bot.running
-    assert [e["data"]["state"] for e in bot.hub.poll(0)["events"]] == ["connecting", "off"]
+    assert states(bot) == ["connecting", "off"]
 
 
 def test_restart_only_when_running(bot):
@@ -80,7 +85,7 @@ def test_other_failures_are_retried(bot, monkeypatch):
     bot.connect()
     wait_until(lambda: len(bot.tokens) == 4)
     assert bot.running
-    assert [e["data"]["state"] for e in bot.hub.poll(0)["events"]] == ["connecting", "retrying"] * 3 + ["connecting"]
+    assert states(bot) == ["connecting", "retrying"] * 3 + ["connecting"]
 
 
 def test_retry_delay_grows_up_to_a_limit(bot, monkeypatch):
@@ -101,3 +106,21 @@ def test_disconnect_stops_retrying(bot):
     assert bot.state()["status"]["text"] == "Offline, retrying in 5 s"
     bot.disconnect()
     assert not bot.running and bot.state()["status"]["state"] == "off"
+
+
+def test_guilds_list_visible_channels_in_order(bot):
+    def channel(cid, name, position, category=None, visible=True):
+        perms = NS(view_channel=visible, send_messages=True, read_message_history=True)
+        return NS(id=cid, name=name, position=position, category=category, topic=None, permissions_for=lambda _: perms)
+
+    talk = NS(name="Talk", position=0)
+    big_id = 1580336439466524738
+    guild = NS(id=big_id, name="Friends", me=None, text_channels=[
+        channel(3, "games", 2, talk), channel(2, "general", 1, talk), channel(1, "rules", 5),
+        channel(4, "staff", 0, talk, False)])
+    bot.client = NS(is_ready=lambda: True, guilds=[guild])
+    (result,) = bot.state()["guilds"]
+    assert result["id"] == str(big_id)
+    assert [c["name"] for c in result["channels"]] == ["rules", "general", "games"]
+    bot.client = None
+    assert bot.state()["guilds"] == []
