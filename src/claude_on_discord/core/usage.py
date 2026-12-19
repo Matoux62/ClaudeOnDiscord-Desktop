@@ -97,6 +97,10 @@ class UsageStore:
             "month_cost": self.month_cost(),
         }
 
+    def clear(self) -> None:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM calls")
+
     def close(self) -> None:
         with self._lock:
             self._db.close()

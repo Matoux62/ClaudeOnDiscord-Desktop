@@ -189,3 +189,7 @@ class Api:
     @endpoint
     def usage(self, days: int, key_id: str = "") -> dict:
         return self._usage.report(int(days), key_id)
+
+    @endpoint
+    def clear_usage(self) -> None:
+        self._usage.clear()

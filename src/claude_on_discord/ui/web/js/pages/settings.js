@@ -109,5 +109,14 @@ function data() {
         if (!ok) return;
         state.settings = await call("reset_memory");
         toast("Memory cleared.");
+      })),
+    setting("Usage history", "Resets the Usage page, including the amount counted toward the monthly limit.",
+      button("Clear history", async () => {
+        const ok = await ask({
+          title: "Clear the usage history?", text: "The statistics will be lost.", confirm: "Clear", danger: true,
+        });
+        if (!ok) return;
+        await call("clear_usage");
+        toast("Usage history cleared.");
       })));
 }

@@ -59,3 +59,8 @@ def test_breakdown_is_sorted_by_cost(filled):
     report = filled.report(7)
     assert [(m["name"], m["calls"]) for m in report["models"]] == [("claude-haiku-5-5", 3), ("claude-unknown-9", 1)]
     assert [c["name"] for c in report["channels"]] == ["#a"]
+
+
+def test_clear(filled):
+    filled.clear()
+    assert filled.report(7)["total"]["calls"] == 0 and filled.month_cost() == 0
