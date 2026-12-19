@@ -1,4 +1,5 @@
 import logging
+import uuid
 
 import pytest
 
@@ -29,6 +30,7 @@ def test_log_file(log_file):
 
 @pytest.fixture
 def boxes(log_file, monkeypatch):
+    monkeypatch.setattr(config, "APP_ID", f"claude-on-discord-test-{uuid.uuid4()}")
     shown = []
     monkeypatch.setattr(app.windows, "message_box", shown.append)
     return shown

@@ -21,6 +21,10 @@ def setup_logging() -> None:
 
 
 def main() -> None:
+    instance = windows.SingleInstance()
+    if not instance.first:
+        instance.signal("show")
+        return
     setup_logging()
     if not windows.webview2_installed():
         windows.message_box("The Microsoft WebView2 component is missing. Install the Evergreen Bootstrapper from "
@@ -28,7 +32,9 @@ def main() -> None:
         return
     try:
         from .application import Application
-        Application().run()
+        application = Application()
+        instance.on_signal("show", application.show)
+        application.run()
     except Exception:
         log.exception("Unexpected stop")
         windows.message_box(f"The app stopped because of an error. Details are in {config.LOG_FILE}")

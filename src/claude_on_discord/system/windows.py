@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import ctypes
+import threading
 import winreg
+from collections.abc import Callable
 from ctypes import wintypes
 
 from .. import config
@@ -9,6 +11,36 @@ from .. import config
 _DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 _DWMWA_CAPTION_COLOR = 35
 _DWMWA_TEXT_COLOR = 36
+
+
+_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_kernel32.CreateMutexW.restype = wintypes.HANDLE
+_kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel32.CreateEventW.restype = wintypes.HANDLE
+_kernel32.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+_kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+_ERROR_ALREADY_EXISTS = 183
+_INFINITE = 0xFFFFFFFF
+
+
+class SingleInstance:
+    """Two bots with the same token would both reply, so only one app runs per profile."""
+
+    def __init__(self) -> None:
+        self._mutex = _kernel32.CreateMutexW(None, False, config.APP_ID)
+        self.first = ctypes.get_last_error() != _ERROR_ALREADY_EXISTS
+        self._events = {name: _kernel32.CreateEventW(None, False, False, f"{config.APP_ID}.{name}")
+                        for name in ("show", "quit")}
+
+    def signal(self, name: str) -> None:
+        _kernel32.SetEvent(self._events[name])
+
+    def on_signal(self, name: str, callback: Callable[[], None]) -> None:
+        def wait() -> None:
+            while _kernel32.WaitForSingleObject(self._events[name], _INFINITE) == 0:
+                callback()
+        threading.Thread(target=wait, name=f"signal-{name}", daemon=True).start()
 
 
 def colorref(rgb: str) -> int:
