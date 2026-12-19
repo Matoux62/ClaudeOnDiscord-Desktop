@@ -339,10 +339,13 @@ class BotController:
     async def _react(self, channel: discord.TextChannel, trigger: discord.Message | None) -> None:
         me_id = self.client.user.id
         limit = self.settings.get("history_limit")
-        fetched = [m async for m in channel.history(limit=max(limit, _OWN_LOOKBACK))][::-1]
+        reset = self.settings.get("memory_reset_at")
+        after = datetime.fromtimestamp(reset).astimezone() if reset else None
+        fetched = [m async for m in channel.history(limit=max(limit, _OWN_LOOKBACK), after=after, oldest_first=False)]
+        fetched.reverse()
         messages = fetched[-limit:]
         if not messages:
-            raise BotError("there is nothing to read in this channel.")
+            raise BotError("there is nothing to read in this channel (it is empty, or the memory was cleared).")
         if not trigger and not self.client.intents.message_content and not any(
                 m.content for m in messages if m.author.id != me_id):
             raise BotError("Discord hides message text. Turn on Message Content Intent in the Developer Portal.")

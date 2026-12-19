@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import time
 import webbrowser
 from collections.abc import Callable
 
@@ -146,3 +147,7 @@ class Api:
     @endpoint
     def resolve_intercept(self, intercept_id: int, text: str | None) -> None:
         self._bot.resolve_intercept(int(intercept_id), text)
+
+    @endpoint
+    def reset_memory(self) -> dict:
+        return self._settings.update({"memory_reset_at": time.time()})

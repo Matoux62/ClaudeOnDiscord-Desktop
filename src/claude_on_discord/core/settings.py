@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "effort": "medium",
     "history_limit": 15,
     "intercept_replies": False,
+    "memory_reset_at": None,
     "last_guild": "",
     "last_channel": "",
 }
@@ -73,6 +74,10 @@ def _history(v: Any) -> int:
     return max(1, min(int(v), 100))
 
 
+def _timestamp(v: Any) -> float | None:
+    return None if v is None else float(v)
+
+
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
@@ -83,6 +88,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "effort": _effort,
     "history_limit": _history,
     "intercept_replies": _bool,
+    "memory_reset_at": _timestamp,
     "last_guild": _id,
     "last_channel": _id,
 }

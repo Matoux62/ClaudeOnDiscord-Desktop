@@ -1,5 +1,5 @@
-import { save, state } from "../api.js";
-import { h, segmented, setting, toast, toggle } from "../dom.js";
+import { call, save, state } from "../api.js";
+import { ask, button, h, segmented, setting, toast, toggle } from "../dom.js";
 import { THEMES, applyTheme, contrast, cssColor } from "../theme.js";
 
 export function mount(root) {
@@ -7,6 +7,7 @@ export function mount(root) {
     h("header", { class: "page-head" }, h("h1", {}, "Settings")),
     appearance(),
     bot(),
+    data(),
     h("section", { class: "card" },
       h("h2", {}, "About"),
       h("p", { class: "muted" },
@@ -92,4 +93,19 @@ function bot() {
     setting("Messages read", "How many channel messages Claude reads before it replies.", [range, count]),
     setting("Review before sending", "Every reply waits for your approval, and you can edit it.",
       toggle(state.settings.intercept_replies, (on) => save({ intercept_replies: on }), "Review before sending")));
+}
+
+function data() {
+  return h("section", { class: "card list" },
+    h("h2", {}, "Data"),
+    setting("Bot memory", "Claude will ignore everything written before now. Nothing is deleted from Discord.",
+      button("Clear memory", async () => {
+        const ok = await ask({
+          title: "Clear the bot's memory?", confirm: "Clear", danger: true,
+          text: "Claude will ignore every message already written, its own included. This cannot be undone.",
+        });
+        if (!ok) return;
+        state.settings = await call("reset_memory");
+        toast("Memory cleared.");
+      })));
 }

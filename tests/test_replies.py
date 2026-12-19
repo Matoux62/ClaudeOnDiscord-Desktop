@@ -61,7 +61,8 @@ def world(settings, credentials, names, hub, monkeypatch):
 
     async def iterate(limit, after=None, oldest_first=None):
         for m in reversed(history[-limit:]):
-            yield m
+            if after is None or m.created_at > after:
+                yield m
     channel.history = iterate
     bot.client = MagicMock()
     bot.client.user = ME
@@ -215,3 +216,14 @@ def test_reviewed_reply_can_be_canceled(world):
     w.bot.resolve_intercept(w.bot.state()["intercepts"][0]["id"], None)
     wait_until(lambda: logs(w))
     assert "canceled" in logs(w)[0] and sent(w) == [] and w.bot.state()["intercepts"] == []
+
+
+def test_memory_reset_hides_older_messages(world):
+    w = world
+    w.message("old story")
+    w.settings.update({"memory_reset_at": time.time()})
+    time.sleep(0.02)
+    w.message("new story")
+    w.bot.react("11")
+    wait_until(lambda: sent(w))
+    assert "new story" in w.brain.contexts[0].transcript and "old story" not in w.brain.contexts[0].transcript
