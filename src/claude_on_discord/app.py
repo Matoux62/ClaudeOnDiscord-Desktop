@@ -25,7 +25,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog=config.APP_NAME)
     parser.add_argument(windows.BACKGROUND_FLAG, action="store_true", help="start with the window hidden")
     parser.add_argument("--quit", action="store_true", help="close the running app")
+    parser.add_argument("--purge", action="store_true", help="delete the saved credentials and exit")
     args = parser.parse_args()
+
+    if args.purge:
+        from .core.credentials import CredentialStore
+        CredentialStore().purge()
+        return
 
     instance = windows.SingleInstance()
     if args.quit:

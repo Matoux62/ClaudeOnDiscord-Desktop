@@ -129,6 +129,14 @@ class CredentialStore:
         with self._lock:
             return (self._active, self.key_secret(self._active)) if self._active else ("", "")
 
+    def purge(self) -> None:
+        with self._lock:
+            for key in self._keys:
+                self._delete(f"claude:{key['id']}")
+            self._delete(_DISCORD)
+            self._keys, self._active, self._discord_hint = [], "", ""
+            self._save()
+
     def public(self) -> dict:
         with self._lock:
             return {"discord": self._discord_hint, "keys": [dict(k) for k in self._keys], "active": self._active}

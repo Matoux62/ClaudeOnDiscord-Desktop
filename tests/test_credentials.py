@@ -67,3 +67,12 @@ def test_duplicate_and_unknown_keys_are_rejected(path, keyring):
         store.add_key("y", KEY_A)
     with pytest.raises(CredentialError, match="no longer"):
         store.activate_key("nope")
+
+
+def test_purge_only_removes_our_secrets(credentials, keyring):
+    keyring.data["OtherApp", "token"] = "kept"
+    credentials.set_discord_token(TOKEN)
+    credentials.add_key("a", KEY_A)
+    credentials.purge()
+    assert keyring.data == {("OtherApp", "token"): "kept"}
+    assert credentials.public()["keys"] == []
