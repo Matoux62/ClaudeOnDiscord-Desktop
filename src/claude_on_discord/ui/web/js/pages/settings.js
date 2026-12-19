@@ -108,5 +108,7 @@ function data() {
         if (!ok) return;
         await call("clear_usage");
         toast("Usage history cleared.");
-      })));
+      })),
+    setting("Data folder", h("span", { class: "selectable" }, state.data_dir),
+      button("Open", () => call("open_data_folder"))));
 }

@@ -60,6 +60,7 @@ class Api:
             "models": config.CLAUDE_MODELS,
             "credentials": self._credentials.public(),
             "prompts": self._prompts.public(),
+            "data_dir": str(config.DATA_DIR),
         }
 
     @endpoint
@@ -193,3 +194,7 @@ class Api:
     @endpoint
     def clear_usage(self) -> None:
         self._usage.clear()
+
+    @endpoint
+    def open_data_folder(self) -> None:
+        webbrowser.open(config.DATA_DIR.as_uri())

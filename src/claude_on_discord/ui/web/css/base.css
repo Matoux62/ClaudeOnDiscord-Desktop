@@ -92,6 +92,7 @@ input[type="range"] { width: 180px; accent-color: var(--accent); cursor: pointer
 .segmented button:hover { color: var(--text); }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
+.selectable { user-select: text; overflow-wrap: anywhere; }
 .setting { display: flex; align-items: center; gap: 24px; }
 .setting > :first-child { flex: 1; min-width: 0; }
 .title { font-weight: 500; }
