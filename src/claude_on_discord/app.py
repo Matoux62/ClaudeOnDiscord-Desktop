@@ -18,6 +18,8 @@ from .core.usage import UsageStore
 from .system import windows
 from .ui.api import Api
 
+log = logging.getLogger(__name__)
+
 
 def setup_logging() -> None:
     config.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -32,6 +34,19 @@ def setup_logging() -> None:
 
 def main() -> None:
     setup_logging()
+    if not windows.webview2_installed():
+        windows.message_box("The Microsoft WebView2 component is missing. Install the Evergreen Bootstrapper from "
+                            "https://developer.microsoft.com/microsoft-edge/webview2/ and start the app again.")
+        return
+    try:
+        run()
+    except Exception:
+        log.exception("Unexpected stop")
+        windows.message_box(f"The app stopped because of an error. Details are in {config.LOG_FILE}")
+        raise
+
+
+def run() -> None:
     # The Windows registry may map .js to text/plain, which makes browsers reject modules.
     mimetypes.add_type("text/javascript", ".js")
     settings = Settings()

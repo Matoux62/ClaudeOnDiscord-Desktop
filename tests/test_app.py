@@ -25,3 +25,27 @@ def test_log_file(log_file):
     logging.getLogger("discord").info("noise")
     text = log_file.read_text(encoding="utf-8")
     assert "hello" in text and "noise" not in text
+
+
+@pytest.fixture
+def boxes(log_file, monkeypatch):
+    shown = []
+    monkeypatch.setattr(app.windows, "message_box", shown.append)
+    return shown
+
+
+def test_missing_webview2_is_explained(boxes, monkeypatch):
+    monkeypatch.setattr(app.windows, "webview2_installed", lambda: False)
+    monkeypatch.setattr(app, "run", lambda: pytest.fail("the app must not start"))
+    app.main()
+    assert "WebView2" in boxes[0]
+
+
+def test_crash_is_logged_and_shown(boxes, log_file, monkeypatch):
+    def crash():
+        raise RuntimeError("boom")
+    monkeypatch.setattr(app.windows, "webview2_installed", lambda: True)
+    monkeypatch.setattr(app, "run", crash)
+    with pytest.raises(RuntimeError):
+        app.main()
+    assert "app.log" in boxes[0] and "boom" in log_file.read_text(encoding="utf-8")
