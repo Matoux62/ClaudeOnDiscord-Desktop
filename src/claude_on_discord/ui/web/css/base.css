@@ -54,12 +54,13 @@ a { color: inherit; text-underline-offset: 3px; }
 .list > *:first-child { border-top: 0; padding-top: 0; }
 .list > *:last-child { padding-bottom: 0; }
 
-input[type="text"], input[type="password"], select {
+input[type="text"], input[type="password"], select, textarea {
   width: 100%; min-height: 36px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); color: var(--text); font: inherit; user-select: text;
 }
 select { cursor: pointer; }
-input:focus-visible, select:focus-visible { outline-offset: -1px; }
+textarea { resize: vertical; line-height: 1.55; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: -1px; }
 
 input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; }
 
@@ -70,6 +71,7 @@ input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid
 .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn.quiet { background: none; border-color: transparent; }
 .btn.quiet:hover:not(:disabled) { background: var(--raised); }
+.btn.icon-only { flex: none; width: 34px; padding: 0; }
 .btn.danger { color: var(--bad); }
 
 ::placeholder { color: var(--muted); opacity: 1; }
@@ -122,6 +124,10 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .message .reply-ref { font-size: 12.5px; color: var(--muted); }
 .attachment { display: block; max-width: min(320px, 100%); max-height: 240px; margin-top: 6px; border-radius: 8px; }
 .composer { display: grid; gap: 10px; padding: 12px 20px 18px; }
+.composer .box { display: flex; align-items: flex-end; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.composer .box:focus-within { border-color: var(--accent); }
+.composer .box textarea { border: 0; background: none; resize: none; min-height: 34px; max-height: 180px; padding: 6px 8px; }
+.composer .box textarea:focus-visible { outline: none; }
 .notice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
 .notice .icon { color: var(--warn); margin-top: 1px; }
 

@@ -118,3 +118,7 @@ class Api:
         messages = self._bot.open_channel(channel_id)
         self._settings.update({"last_guild": guild_id, "last_channel": channel_id})
         return messages
+
+    @endpoint
+    def send(self, channel_id: str, text: str) -> None:
+        self._bot.send(channel_id, text)

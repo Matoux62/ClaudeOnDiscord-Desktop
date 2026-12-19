@@ -1,5 +1,5 @@
 import { call, state } from "../api.js";
-import { fmt, h, icon, linkify, notice } from "../dom.js";
+import { button, fmt, h, icon, linkify, notice } from "../dom.js";
 
 const GROUP_SECONDS = 420;
 
@@ -48,6 +48,29 @@ export function mount(root) {
 
   const list = h("div", { class: "messages", tabindex: "0", "aria-label": "Messages" });
 
+  const input = h("textarea", {
+    rows: 1, maxlength: 2000, "aria-label": "Message",
+    oninput: fit,
+    onkeydown: (e) => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      sendButton.click();
+    },
+  });
+  const sendButton = button("", send, { icon: "send", kind: "primary", title: "Send (Enter)" });
+
+  function fit() {
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  }
+
+  async function send() {
+    if (!input.value.trim()) return;
+    await call("send", channelId, input.value);
+    input.value = "";
+    fit();
+  }
+
   async function open(id) {
     channelId = id;
     drawSide();
@@ -58,8 +81,14 @@ export function mount(root) {
           h("h1", { class: "ellipsis" }, `# ${c.name}`),
           c.topic && h("div", { class: "muted small ellipsis", title: c.topic }, c.topic))),
       list,
-      h("div", { class: "composer" }, !state.status.bot?.content_intent && notice(
-        "Discord hides message text from the bot. Turn on Message Content Intent in the Developer Portal (Bot tab), then reconnect the bot.")));
+      h("div", { class: "composer" },
+        !state.status.bot?.content_intent && notice(
+        "Discord hides message text from the bot. Turn on Message Content Intent in the Developer Portal (Bot tab), then reconnect the bot."),
+        h("div", { class: "box" }, input, sendButton)));
+    input.placeholder = c.writable ? `Write in #${c.name} as ${state.status.bot?.name}` : "The bot is not allowed to write here.";
+    input.value = "";
+    fit();
+    input.disabled = sendButton.disabled = !c.writable;
     list.replaceChildren(h("p", { class: "empty" }, "Loading messages…"));
     try {
       const loaded = await call("open_channel", guildId, id);

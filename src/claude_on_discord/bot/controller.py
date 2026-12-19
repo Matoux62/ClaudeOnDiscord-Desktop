@@ -225,5 +225,17 @@ class BotController:
             return messages[::-1]
         return self._discord(run())
 
+    def send(self, channel_id: str, text: str) -> None:
+        text = text.strip()
+        if not text:
+            raise BotError("The message is empty.")
+        if len(text) > 2000:
+            raise BotError("Discord limits messages to 2000 characters.")
+
+        async def run() -> None:
+            mentions = discord.AllowedMentions(everyone=False, roles=False, users=True, replied_user=False)
+            await self._channel(channel_id).send(text, allowed_mentions=mentions)
+        self._discord(run())
+
     def check_key(self, secret: str) -> None:
         self._call(brain.check_key(secret), timeout=45.0)

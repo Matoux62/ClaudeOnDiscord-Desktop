@@ -1,6 +1,7 @@
 const ICONS = {
   home: "M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
   chat: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+  send: "M4 12 20 4l-5 16-3-7z",
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M4 15h16",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   key: "M14.5 13.5a4.5 4.5 0 1 0-4-4L4 16v4h4v-2h2v-2h2zM16 8h.01",
@@ -45,9 +46,9 @@ export function toast(text, kind = "ok") {
   setTimeout(() => el.remove(), kind === "ok" ? 3000 : 8000);
 }
 
-export function button(label, onclick, { icon: name, kind = "" } = {}) {
+export function button(label, onclick, { icon: name, kind = "", title } = {}) {
   const el = h("button", {
-    class: `btn ${kind}`, type: "button",
+    class: `btn ${kind} ${label ? "" : "icon-only"}`, type: "button", title, "aria-label": label ? undefined : title,
     onclick: async () => {
       el.disabled = true;
       try {

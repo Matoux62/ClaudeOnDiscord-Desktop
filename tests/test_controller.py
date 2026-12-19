@@ -140,3 +140,9 @@ def test_missing_content_intent_is_dropped(bot):
 def test_open_channel_requires_a_connection(bot):
     with pytest.raises(BotError, match="offline"):
         bot.open_channel("11")
+
+
+@pytest.mark.parametrize(("text", "message"), [("  ", "empty"), ("a" * 2001, "2000")])
+def test_send_checks_the_text(bot, text, message):
+    with pytest.raises(BotError, match=message):
+        bot.send("11", text)
