@@ -11,6 +11,7 @@ from claude_on_discord.bot import controller as module
 from claude_on_discord.bot.controller import BotController, BotError
 from claude_on_discord.core.credentials import CredentialStore
 from claude_on_discord.core.events import EventHub
+from claude_on_discord.core.settings import Settings
 
 
 def wait_until(condition, timeout=5.0):
@@ -26,12 +27,14 @@ def states(bot):
 
 @pytest.fixture
 def bot(tmp_path, keyring):
-    controller = BotController(CredentialStore(tmp_path / "keys.json", backend=keyring), EventHub())
+    controller = BotController(Settings(tmp_path / "settings.json"),
+                               CredentialStore(tmp_path / "keys.json", backend=keyring), EventHub())
     controller.tokens = []
     controller.failures = []
 
-    async def run_client(token):
+    async def run_client(token, content):
         controller.tokens.append(token)
+        controller.content = content
         if controller.failures:
             raise controller.failures.pop(0)
         await asyncio.Event().wait()
@@ -124,3 +127,16 @@ def test_guilds_list_visible_channels_in_order(bot):
     assert [c["name"] for c in result["channels"]] == ["rules", "general", "games"]
     bot.client = None
     assert bot.state()["guilds"] == []
+
+
+def test_missing_content_intent_is_dropped(bot):
+    bot.credentials.set_discord_token(TOKEN)
+    bot.failures = [discord.PrivilegedIntentsRequired(0)]
+    bot.connect()
+    wait_until(lambda: len(bot.tokens) == 2)
+    assert bot.running and bot.content is False
+
+
+def test_open_channel_requires_a_connection(bot):
+    with pytest.raises(BotError, match="offline"):
+        bot.open_channel("11")

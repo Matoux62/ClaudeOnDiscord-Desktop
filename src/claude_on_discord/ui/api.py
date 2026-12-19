@@ -112,3 +112,9 @@ class Api:
         if not secret:
             raise CredentialError("This key is missing from Windows Credential Manager. Delete it and add it again.")
         self._bot.check_key(secret)
+
+    @endpoint
+    def open_channel(self, guild_id: str, channel_id: str) -> list[dict]:
+        messages = self._bot.open_channel(channel_id)
+        self._settings.update({"last_guild": guild_id, "last_channel": channel_id})
+        return messages

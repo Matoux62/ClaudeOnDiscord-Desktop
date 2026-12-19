@@ -1,9 +1,12 @@
-import { state } from "../api.js";
-import { h, icon } from "../dom.js";
+import { call, state } from "../api.js";
+import { fmt, h, icon, linkify, notice } from "../dom.js";
+
+const GROUP_SECONDS = 420;
 
 export function mount(root) {
-  let guildId = "";
+  let guildId = state.settings.last_guild;
   let channelId = "";
+  let messages = [];
 
   const side = h("nav", { class: "channels", "aria-label": "Channels" });
   const main = h("div", { class: "conversation" });
@@ -38,32 +41,95 @@ export function mount(root) {
     const [title, text] = state.status.state !== "online"
       ? ["The bot is offline", "Connect it with the button at the top left to see its channels."]
       : state.guilds.length
-        ? ["Choose a channel", "Its details will show up here."]
+        ? ["Choose a channel", "Its messages will show up here as they arrive."]
         : ["The bot is not on any server", "Invite it to a server to see its channels."];
     main.replaceChildren(h("div"), h("div", { class: "empty" }, h("h2", {}, title), h("p", {}, text)));
   }
 
-  function open(id) {
+  const list = h("div", { class: "messages", tabindex: "0", "aria-label": "Messages" });
+
+  async function open(id) {
     channelId = id;
     drawSide();
     const c = channel();
-    main.replaceChildren(h("header", {},
-      h("div", { class: "grow" },
-        h("h1", { class: "ellipsis" }, `# ${c.name}`),
-        c.topic && h("div", { class: "muted small ellipsis", title: c.topic }, c.topic))));
+    main.replaceChildren(
+      h("header", {},
+        h("div", { class: "grow" },
+          h("h1", { class: "ellipsis" }, `# ${c.name}`),
+          c.topic && h("div", { class: "muted small ellipsis", title: c.topic }, c.topic))),
+      list,
+      h("div", { class: "composer" }, !state.status.bot?.content_intent && notice(
+        "Discord hides message text from the bot. Turn on Message Content Intent in the Developer Portal (Bot tab), then reconnect the bot.")));
+    list.replaceChildren(h("p", { class: "empty" }, "Loading messages…"));
+    try {
+      const loaded = await call("open_channel", guildId, id);
+      if (channelId !== id) return;
+      messages = loaded;
+      state.settings.last_guild = guildId;
+      state.settings.last_channel = id;
+      drawMessages(true);
+    } catch (e) {
+      if (channelId === id) list.replaceChildren(h("p", { class: "empty" }, e.message));
+    }
   }
 
-  drawSide();
-  drawEmpty();
+  function drawMessages(toBottom) {
+    const stick = toBottom || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    let previous = null;
+    list.replaceChildren(...messages.map((m) => {
+      const first = !previous || previous.author.id !== m.author.id || m.reply || m.ts - previous.ts > GROUP_SECONDS;
+      previous = m;
+      return drawMessage(m, first);
+    }));
+    if (!messages.length) list.append(h("p", { class: "empty" }, "This channel is empty."));
+    if (stick) list.scrollTop = list.scrollHeight;
+  }
+
+  function drawMessage(m, first) {
+    const { author: a } = m;
+    const empty = !m.text && !m.attachments.length && !m.stickers.length && !m.embeds.length;
+    return h("article", { class: `message ${first ? "first" : ""} ${a.me ? "me" : ""}` },
+      first && h("img", { class: "avatar", src: a.avatar, alt: "", loading: "lazy" }),
+      h("div", { class: "body" },
+        m.reply && h("div", { class: "reply-ref ellipsis" }, `↪ ${m.reply.author}: ${m.reply.text}`),
+        first && h("div", {}, h("span", { class: "author" }, a.name), h("time", {}, fmt.dateTime(m.ts))),
+        m.text && h("div", { class: "text" }, linkify(m.text), m.edited && h("span", { class: "muted small" }, " (edited)")),
+        m.attachments.map((f) => h("a", { href: f.url, target: "_blank", rel: "noreferrer" },
+          f.image ? h("img", { class: "attachment", src: f.url, alt: f.name, loading: "lazy" }) : f.name)),
+        m.stickers.map((s) => h("div", { class: "muted" }, `Sticker: ${s}`)),
+        !m.text && m.embeds.map((e) => h("div", { class: "muted" }, e)),
+        empty && h("span", { class: "muted" }, state.status.bot?.content_intent ? "(empty message)" : "(text hidden by Discord)")));
+  }
+
+  function start() {
+    drawSide();
+    const last = state.settings.last_channel;
+    if (guild()?.channels.some((c) => c.id === last)) open(last);
+    else drawEmpty();
+  }
+
+  start();
   return {
-    on(kind) {
+    on(kind, data) {
       if (kind === "guilds") {
-        drawSide();
-        if (channel()) return;
-        channelId = "";
-        drawEmpty();
+        if (channel()) {
+          drawSide();
+        } else {
+          channelId = "";
+          start();
+        }
       } else if (kind === "status" && !channelId) {
         drawEmpty();
+      } else if (kind === "message" && data.message.channel === channelId) {
+        if (messages.some((m) => m.id === data.message.id)) return;
+        messages = [...messages.slice(-199), data.message];
+        drawMessages(data.message.author.me);
+      } else if (kind === "message_edit") {
+        messages = messages.map((m) => (m.id === data.message.id ? data.message : m));
+        drawMessages();
+      } else if (kind === "message_delete") {
+        messages = messages.filter((m) => m.id !== data.id);
+        drawMessages();
       }
     },
   };

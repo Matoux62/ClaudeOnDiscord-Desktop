@@ -85,3 +85,19 @@ export function ask({ title, text, fields = [], confirm, danger = false }) {
     inputs[0]?.select();
   });
 }
+
+export const notice = (...children) => h("div", { class: "notice" }, icon("warn"), h("div", {}, children));
+
+export function linkify(text) {
+  return text.split(/(https?:\/\/[^\s<>]+)/g).map((part, i) =>
+    i % 2 ? h("a", { href: part, target: "_blank", rel: "noreferrer" }, part) : part);
+}
+
+export const fmt = {
+  time: (ts) => new Date(ts * 1000).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false }),
+  dateTime: (ts) => {
+    const d = new Date(ts * 1000);
+    if (d.toDateString() === new Date().toDateString()) return fmt.time(ts);
+    return `${d.toLocaleDateString("en", { day: "numeric", month: "short" })}, ${fmt.time(ts)}`;
+  },
+};

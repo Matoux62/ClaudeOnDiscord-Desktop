@@ -20,7 +20,12 @@ h2 { font-size: 15px; font-weight: 600; }
 .grow { flex: 1; min-width: 0; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stack { display: grid; gap: 14px; min-width: 0; }
+a { color: inherit; text-underline-offset: 3px; }
 .icon { width: 18px; height: 18px; flex: none; }
+
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid transparent; background-clip: padding-box; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
 
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -105,6 +110,20 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .conversation > header h1 { font-size: 17px; }
 .conversation > .empty { align-self: center; }
 .empty h2 { color: var(--text); }
+.messages { overflow-y: auto; padding: 16px 0; user-select: text; }
+.message { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 12px; padding: 3px 20px; position: relative; }
+.message.first { margin-top: 12px; }
+.message:hover { background: var(--panel); }
+.message .body { grid-column: 2; overflow-wrap: anywhere; }
+.message .text { white-space: pre-wrap; }
+.message .author { font-weight: 600; }
+.message.me .author { color: var(--accent); }
+.message time { font-size: 12px; color: var(--muted); margin-left: 8px; }
+.message .reply-ref { font-size: 12.5px; color: var(--muted); }
+.attachment { display: block; max-width: min(320px, 100%); max-height: 240px; margin-top: 6px; border-radius: 8px; }
+.composer { display: grid; gap: 10px; padding: 12px 20px 18px; }
+.notice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.notice .icon { color: var(--warn); margin-top: 1px; }
 
 #toasts { position: fixed; right: 20px; bottom: 20px; z-index: 10; display: grid; gap: 8px; width: min(380px, 80vw); }
 .toast { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; }

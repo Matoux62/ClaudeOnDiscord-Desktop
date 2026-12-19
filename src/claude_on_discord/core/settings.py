@@ -13,6 +13,8 @@ DEFAULTS: dict[str, Any] = {
     "theme": "midnight",
     "accent": "",
     "bot_name": "Claude",
+    "last_guild": "",
+    "last_channel": "",
 }
 
 
@@ -35,10 +37,16 @@ def _bot_name(v: Any) -> str:
     return v
 
 
+def _id(v: Any) -> str:
+    return str(int(v)) if v else ""
+
+
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
     "bot_name": _bot_name,
+    "last_guild": _id,
+    "last_channel": _id,
 }
 
 

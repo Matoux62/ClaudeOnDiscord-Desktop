@@ -11,7 +11,9 @@ import discord
 
 from ..core.credentials import CredentialStore
 from ..core.events import EventHub
+from ..core.settings import Settings
 from . import brain
+from .text import message_view
 
 log = logging.getLogger(__name__)
 
@@ -23,13 +25,15 @@ class BotError(RuntimeError):
 
 
 class BotController:
-    def __init__(self, credentials: CredentialStore, hub: EventHub) -> None:
+    def __init__(self, settings: Settings, credentials: CredentialStore, hub: EventHub) -> None:
+        self.settings = settings
         self.credentials = credentials
         self.hub = hub
         self.client: discord.Client | None = None
         self._status: dict[str, Any] = {"state": "off", "text": "Offline", "bot": None}
         self._session: asyncio.Task | None = None
         self._retry_in = _RETRY_MIN
+        self._watched = 0
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run_loop, name="bot", daemon=True).start()
 
@@ -87,14 +91,21 @@ class BotController:
 
     async def _run_session(self) -> None:
         token = self.credentials.discord_token()
+        content = True
         self._retry_in = _RETRY_MIN
         while True:
             self._set_status("connecting", "Connecting…")
             try:
-                await self._run_client(token)
+                await self._run_client(token, content)
             except discord.LoginFailure:
                 self._set_status("error", "Discord rejected the token. Replace it in the Keys page.", bot=None)
                 return
+            except discord.PrivilegedIntentsRequired:
+                if not content:
+                    self._set_status("error", "Discord refused the connection (intents).", bot=None)
+                    return
+                content = False
+                continue
             except (OSError, aiohttp.ClientError) as exc:
                 log.warning("Discord is unreachable: %s", exc)
             except Exception:
@@ -103,9 +114,10 @@ class BotController:
             self._set_status("retrying", f"Offline, retrying in {wait:.0f} s")
             await asyncio.sleep(wait)
 
-    async def _run_client(self, token: str) -> None:
+    async def _run_client(self, token: str, content: bool) -> None:
         intents = discord.Intents.none()
-        intents.guilds = True
+        intents.guilds = intents.guild_messages = True
+        intents.message_content = content
         self.client = client = discord.Client(intents=intents, allowed_mentions=discord.AllowedMentions.none())
         self._register_handlers(client)
         try:
@@ -120,7 +132,8 @@ class BotController:
             me = client.user
             self._retry_in = _RETRY_MIN
             self._set_status("online", "Online", bot={
-                "id": str(me.id), "name": me.display_name, "avatar": me.display_avatar.with_size(128).url})
+                "id": str(me.id), "name": me.display_name, "avatar": me.display_avatar.with_size(128).url,
+                "content_intent": client.intents.message_content})
             self.hub.emit("guilds", guilds=self._guilds())
 
         async def guilds_changed(*_: Any) -> None:
@@ -143,6 +156,21 @@ class BotController:
                      "on_guild_channel_update"):
             setattr(client, name, guilds_changed)
 
+        @client.event
+        async def on_message(message: discord.Message) -> None:
+            if message.channel.id == self._watched:
+                self.hub.emit("message", message=self._view(message))
+
+        @client.event
+        async def on_message_edit(_: discord.Message, after: discord.Message) -> None:
+            if after.channel.id == self._watched:
+                self.hub.emit("message_edit", message=self._view(after))
+
+        @client.event
+        async def on_raw_message_delete(event: discord.RawMessageDeleteEvent) -> None:
+            if event.channel_id == self._watched:
+                self.hub.emit("message_delete", id=str(event.message_id))
+
     def _guilds(self) -> list[dict]:
         client = self.client
         if client is None or not client.is_ready():
@@ -159,6 +187,43 @@ class BotController:
                                      "writable": perms.send_messages and perms.read_message_history})
             result.append({"id": str(guild.id), "name": guild.name, "channels": channels})
         return result
+
+    def _name_of(self, user: discord.abc.User) -> str:
+        if self.client and self.client.user and user.id == self.client.user.id:
+            return self.settings.get("bot_name")
+        return user.display_name
+
+    def _view(self, message: discord.Message) -> dict:
+        return message_view(message, self.client.user.id, self._name_of)
+
+    def _channel(self, channel_id: int | str) -> discord.TextChannel:
+        if self.client is None or not self.client.is_ready():
+            raise BotError("The bot is offline.")
+        channel = self.client.get_channel(int(channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            raise BotError("This channel was not found.")
+        perms = channel.permissions_for(channel.guild.me)
+        if not perms.view_channel or not perms.read_message_history:
+            raise BotError(f"The bot is not allowed to read #{channel.name}.")
+        return channel
+
+    def _discord(self, coro) -> Any:
+        try:
+            return self._call(coro)
+        except discord.Forbidden as exc:
+            raise BotError("Discord refused: the bot is missing a permission.") from exc
+        except discord.NotFound as exc:
+            raise BotError("This message or channel no longer exists.") from exc
+        except discord.HTTPException as exc:
+            raise BotError(f"Discord refused the request: {exc.text or exc}") from exc
+
+    def open_channel(self, channel_id: str, limit: int = 60) -> list[dict]:
+        async def run() -> list[dict]:
+            channel = self._channel(channel_id)
+            self._watched = channel.id
+            messages = [self._view(m) async for m in channel.history(limit=limit)]
+            return messages[::-1]
+        return self._discord(run())
 
     def check_key(self, secret: str) -> None:
         self._call(brain.check_key(secret), timeout=45.0)

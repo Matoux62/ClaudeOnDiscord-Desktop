@@ -19,7 +19,7 @@ def main() -> None:
     settings = Settings()
     credentials = CredentialStore()
     hub = EventHub()
-    bot = BotController(credentials, hub)
+    bot = BotController(settings, credentials, hub)
 
     def paint_title_bar(background: str, text: str, dark: bool) -> None:
         windows.paint_title_bar(window.native.Handle.ToInt64(), background, text, dark)
@@ -27,6 +27,7 @@ def main() -> None:
     api = Api(settings, credentials, hub, bot, paint_title_bar)
     window = webview.create_window(
         config.APP_NAME, str(config.WEB_DIR / "index.html"), js_api=api,
-        width=1240, height=800, min_size=(940, 620), background_color=config.THEMES[settings.get("theme")])
+        width=1240, height=800, min_size=(940, 620), background_color=config.THEMES[settings.get("theme")],
+        text_select=True)
     webview.start(icon=str(config.ICON_FILE), private_mode=True)
     bot.shutdown()
