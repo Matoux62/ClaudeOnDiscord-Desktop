@@ -22,3 +22,9 @@ Run the checks:
 
 The app keeps its data in the `data` folder. Set the `CLAUDE_ON_DISCORD_DATA` environment variable to another
 folder to run a separate profile, with its own credentials and settings.
+
+Build the app in `dist\ClaudeOnDiscord`:
+
+```powershell
+.venv\Scripts\python -m PyInstaller packaging\app.spec --noconfirm
+```
