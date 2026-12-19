@@ -19,3 +19,6 @@ Run the checks:
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m ruff check .
 ```
+
+The app keeps its data in the `data` folder. Set the `CLAUDE_ON_DISCORD_DATA` environment variable to another
+folder to run a separate profile, with its own credentials and settings.
