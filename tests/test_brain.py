@@ -149,3 +149,10 @@ def test_active_prompt_is_used(api, brain, credentials, prompts):
     prompts.select("text", prompts.create("text", "Pirate", "{bot_name} is a pirate {here}"))
     asyncio.run(brain.reply(CTX))
     assert api.requests[0]["system"] == "Claude is a pirate {here}"
+
+
+def test_custom_timeout_rules_are_used(api, brain, credentials, prompts):
+    credentials.add_key("a", KEY_A)
+    prompts.select("moderation", prompts.create("moderation", "Soft", "{bot_name} is very patient"))
+    asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2})))
+    assert api.requests[0]["system"].endswith("Claude is very patient")

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import anthropic
 
 from ..core.credentials import CredentialStore
-from ..core.prompts import DEFAULT_MODERATION, TEXT, PromptStore, render
+from ..core.prompts import MODERATION, TEXT, PromptStore, render
 from ..core.settings import Settings
 
 # Thinking counts toward this limit, so a low value could leave no room for the reply.
@@ -122,7 +122,7 @@ class ClaudeBrain:
             "output_config": {"effort": self._settings.get("effort")},
         }
         if ctx.timeout_targets:
-            params["system"] += "\n\n" + render(DEFAULT_MODERATION, name)
+            params["system"] += "\n\n" + render(self._prompts.get(MODERATION), name)
             params["tools"] = [timeout_tool(list(ctx.timeout_targets))]
             params["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         return params

@@ -7,6 +7,7 @@ from .. import config
 from . import jsonfile
 
 TEXT = "text"
+MODERATION = "moderation"
 BUILTIN = "Default"
 MAX_NAME = 40
 
@@ -38,7 +39,7 @@ You have the `timeout_member` tool, which mutes someone on the server for 1 or 5
 When you time someone out, really use the tool (do not just write it in your message). Your message is what everyone will see: gently make fun of them, short and funny, and say how long they are muted. It stays teasing between friends, never really mean."""
 
 
-DEFAULTS = {TEXT: DEFAULT_TEXT}
+DEFAULTS = {TEXT: DEFAULT_TEXT, MODERATION: DEFAULT_MODERATION}
 
 
 class PromptError(ValueError):

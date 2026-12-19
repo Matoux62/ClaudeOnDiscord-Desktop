@@ -1,11 +1,16 @@
 import { call, state } from "../api.js";
-import { ask, button, h } from "../dom.js";
+import { ask, button, h, segmented } from "../dom.js";
 
+const KINDS = [["text", "Personality"], ["moderation", "Timeouts"]];
+const HELP = {
+  text: "Who the bot is and how it writes. {bot_name} is replaced by its name.",
+  moderation: "Rules added to the prompt when Claude can time someone out. Whatever you write, it can only do 1 or 5 minutes.",
+};
 const SAVE_DELAY_MS = 600;
 const SAMPLE = "[21:02] Lea: who's up for a game tonight\n[21:03] Paul: Claude are you in or do you have another excuse?";
 
 export function mount(root) {
-  const kind = "text";
+  let kind = "text";
   let name = state.prompts[kind].active;
   let timer = 0;
   let saving = Promise.resolve();
@@ -26,6 +31,12 @@ export function mount(root) {
 
   root.append(h("div", { class: "prompts" },
     h("nav", { class: "prompt-list", "aria-label": "Prompts" },
+      segmented(KINDS, kind, async (k) => {
+        await flush();
+        kind = k;
+        name = library().active;
+        draw();
+      }, "Kind of prompt"),
       list, button("New prompt", () => create("My prompt", ""), { icon: "plus", kind: "quiet" })),
     h("div", { class: "prompt-editor" }, h("div", {}, head, help), area, tryPanel)));
 
@@ -51,9 +62,10 @@ export function mount(root) {
     ].filter(Boolean));
     status.textContent = "";
     help.textContent = p.builtin ? "The original prompt is read-only. Duplicate it to change it."
-      : "Who the bot is and how it writes. {bot_name} is replaced by its name.";
+      : HELP[kind];
     area.value = p.text;
     area.readOnly = p.builtin;
+    tryPanel.hidden = kind !== "text";
   }
 
   function schedule() {
@@ -66,12 +78,12 @@ export function mount(root) {
     clearTimeout(timer);
     const p = prompt();
     if (p.builtin || area.value === p.text) return saving;
-    const [target, text] = [name, area.value];
+    const [targetKind, target, text] = [kind, name, area.value];
     p.text = text;
     saving = saving.then(async () => {
       try {
-        state.prompts = await call("save_prompt", kind, target, text);
-        if (target === name) status.textContent = area.value === text ? "Saved" : "Editing…";
+        state.prompts = await call("save_prompt", targetKind, target, text);
+        if (targetKind === kind && target === name) status.textContent = area.value === text ? "Saved" : "Editing…";
       } catch (e) {
         status.textContent = `Not saved: ${e.message}`;
       }
