@@ -13,6 +13,7 @@ DEFAULTS: dict[str, Any] = {
     "theme": "midnight",
     "accent": "",
     "bot_name": "Claude",
+    "claude_model": "claude-haiku-5-5",
     "auto_channels": [],
     "reply_on_name": True,
     "last_guild": "",
@@ -45,6 +46,12 @@ def _bot_name(v: Any) -> str:
     return v
 
 
+def _model(v: Any) -> str:
+    if v not in [m["id"] for m in config.CLAUDE_MODELS]:
+        raise ValueError("This model is not available.")
+    return v
+
+
 def _id(v: Any) -> str:
     return str(int(v)) if v else ""
 
@@ -57,6 +64,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
     "bot_name": _bot_name,
+    "claude_model": _model,
     "auto_channels": _ids,
     "reply_on_name": _bool,
     "last_guild": _id,

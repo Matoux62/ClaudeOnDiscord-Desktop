@@ -88,7 +88,7 @@ input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid
 .setting > :first-child { flex: 1; min-width: 0; }
 .title { font-weight: 500; }
 .setting .control { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
-.setting .control:has(input[type="text"]) { width: 260px; }
+.setting .control:has(input[type="text"], select) { width: 260px; }
 
 .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .theme { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }

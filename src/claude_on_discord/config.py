@@ -12,6 +12,11 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "ui" / "web"
 ICON_FILE = WEB_DIR / "app.ico"
 
+CLAUDE_MODELS = [
+    {"id": "claude-haiku-5-5", "label": "Haiku 5.5", "hint": "The fastest and by far the cheapest."},
+    {"id": "claude-sonnet-5-5", "label": "Sonnet 5.5", "hint": "Finer replies, medium cost."},
+    {"id": "claude-opus-5-5", "label": "Opus 5.5", "hint": "The smartest and the most expensive."},
+]
 THEMES = {
     "midnight": "#14161f",
     "slate": "#2b2d31",

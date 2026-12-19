@@ -9,11 +9,13 @@ from ..core.credentials import CredentialStore
 from ..core.prompts import DEFAULT_TEXT, render
 from ..core.settings import Settings
 
-_MODEL = "claude-haiku-5-5"
 _EFFORT = "medium"
 # Thinking counts toward this limit, so a low value could leave no room for the reply.
 _MAX_TOKENS = 8000
 _TIMEOUT_SECONDS = 90.0
+# When one of these models declines, the API answers with another one.
+_FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
+_FALLBACK_ARGS = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 _DISCORD_LIMIT = 1900
 
 
@@ -63,7 +65,7 @@ class ClaudeBrain:
     def request_params(self, ctx: Context) -> dict:
         name = self._settings.get("bot_name")
         return {
-            "model": _MODEL,
+            "model": self._settings.get("claude_model"),
             "max_tokens": _MAX_TOKENS,
             "system": render(DEFAULT_TEXT, name),
             "messages": [{"role": "user", "content": build_user_message(ctx, name)}],
@@ -72,8 +74,12 @@ class ClaudeBrain:
 
     async def reply(self, ctx: Context) -> str:
         client = self._get_client()
+        params = self.request_params(ctx)
         try:
-            response = await client.messages.create(**self.request_params(ctx))
+            if params["model"] in _FALLBACK_MODELS:
+                response = await client.beta.messages.create(**params, **_FALLBACK_ARGS)
+            else:
+                response = await client.messages.create(**params)
         except anthropic.APIError as exc:
             raise BrainError(explain(exc)) from exc
         if response.stop_reason == "refusal":

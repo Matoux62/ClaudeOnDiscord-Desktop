@@ -14,7 +14,7 @@ def test_settings_survive_restart(path):
 
 
 @pytest.mark.parametrize("bad", [{"bot_name": "  "}, {"bot_name": "x" * 33}, {"theme": "pink"},
-                                 {"theme": []}, {"accent": "red"}, {"reply_on_name": 1},
+                                 {"theme": []}, {"accent": "red"}, {"reply_on_name": 1}, {"claude_model": "gpt"},
                                  {"accent": "#12345g"}, {"unknown": 1}])
 def test_invalid_changes_are_rejected(path, bad):
     settings = Settings(path)

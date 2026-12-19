@@ -103,3 +103,12 @@ def test_reply_errors_are_explained(api, brain, credentials):
     api.status, api.stop_reason = 200, "refusal"
     with pytest.raises(BrainError, match="declined"):
         asyncio.run(brain.reply(CTX))
+
+
+@pytest.mark.parametrize(("model", "fallback"), [("claude-haiku-5-5", None), ("claude-opus-5-5", "default")])
+def test_selected_model_is_used(api, brain, credentials, settings, model, fallback):
+    credentials.add_key("a", KEY_A)
+    settings.update({"claude_model": model})
+    asyncio.run(brain.reply(CTX))
+    assert api.requests[0]["model"] == model
+    assert api.requests[0].get("fallbacks") == fallback

@@ -5,6 +5,7 @@ import logging
 import webbrowser
 from collections.abc import Callable
 
+from .. import config
 from ..bot.brain import BrainError
 from ..bot.controller import BotController, BotError
 from ..core.credentials import CredentialError, CredentialStore
@@ -47,6 +48,7 @@ class Api:
             "seq": self._hub.seq,
             **self._bot.state(),
             "settings": self._settings.all(),
+            "models": config.CLAUDE_MODELS,
             "credentials": self._credentials.public(),
         }
 

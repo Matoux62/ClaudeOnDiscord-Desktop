@@ -60,9 +60,24 @@ function bot() {
       name.value = state.settings.bot_name;
     },
   });
+  const modelHint = h("div", { class: "muted small" });
+  const showHint = () => { modelHint.textContent = state.models.find((m) => m.id === state.settings.claude_model).hint; };
+  const model = h("select", {
+    "aria-label": "Model",
+    onchange: async () => {
+      try {
+        await save({ claude_model: model.value });
+      } catch (e) {
+        toast(e.message, "bad");
+      }
+      showHint();
+    },
+  }, state.models.map((m) => h("option", { value: m.id, selected: m.id === state.settings.claude_model }, m.label)));
+  showHint();
   return h("section", { class: "card list" },
     h("h2", {}, "Bot"),
     setting("Bot name", "The name Claude goes by on your server.", name),
     setting("Reply when its name is written", "Even without an @mention, in the channels where it replies to mentions.",
-      toggle(state.settings.reply_on_name, (on) => save({ reply_on_name: on }), "Reply when its name is written")));
+      toggle(state.settings.reply_on_name, (on) => save({ reply_on_name: on }), "Reply when its name is written")),
+    setting("Model", modelHint, model));
 }
