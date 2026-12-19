@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+build/
+dist/
+release/
+
+data/
+.env
+*.db
+*.log
+sk-ant-*
