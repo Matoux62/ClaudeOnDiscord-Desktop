@@ -7,6 +7,7 @@ export function mount(root) {
   root.append(h("div", { class: "page" },
     h("header", { class: "page-head" }, h("h1", {}, "Settings")),
     appearance(),
+    system(),
     bot(),
     data(),
     h("section", { class: "card" },
@@ -47,6 +48,15 @@ function appearance() {
     h("div", { class: "setting" },
       h("div", {}, h("div", { class: "title" }, "Accent color"), help),
       h("div", { class: "control" }, reset, color)));
+}
+
+const flag = (key, label) => toggle(state.settings[key], (on) => save({ [key]: on }), label);
+
+function system() {
+  return h("section", { class: "card list" },
+    h("h2", {}, "Windows"),
+    setting("Keep the bot running when the window is closed", "To really quit, right-click the icon near the clock.",
+      flag("close_to_tray", "Keep the bot running when the window is closed")));
 }
 
 function bot() {

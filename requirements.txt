@@ -2,3 +2,5 @@ pywebview==6.2.1
 keyring==25.7.0
 py-cord==2.8.1
 anthropic==2.23.0
+pystray==0.19.5
+pillow==13.0.0

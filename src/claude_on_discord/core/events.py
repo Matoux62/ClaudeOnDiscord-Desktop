@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from typing import Any
 
 log = logging.getLogger("claude_on_discord")
@@ -17,10 +18,14 @@ class EventHub:
         self._seq = 0
         self._logs: deque[dict] = deque(maxlen=400)
         self._calls: dict[int, dict] = {}
+        self._listeners: list[Callable[[str, dict], None]] = []
 
     def snapshot(self) -> dict:
         with self._lock:
             return {"seq": self._seq, "logs": list(self._logs), "calls": list(self._calls.values())}
+
+    def listen(self, callback: Callable[[str, dict], None]) -> None:
+        self._listeners.append(callback)
 
     def emit(self, kind: str, **data: Any) -> None:
         with self._lock:
@@ -32,6 +37,8 @@ class EventHub:
                 self._calls[data["id"]] = {**self._calls.get(data["id"], {}), **data}
                 while len(self._calls) > 100:
                     del self._calls[next(iter(self._calls))]
+        for callback in self._listeners:
+            callback(kind, data)
 
     def log(self, level: str, text: str) -> None:
         log.log(_LEVELS.get(level, logging.INFO), text)

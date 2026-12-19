@@ -32,3 +32,10 @@ def test_snapshot_merges_the_steps_of_a_call():
     hub.emit("call", id=1, state="pending", user="x")
     hub.emit("call", id=1, state="done", text="y")
     assert hub.snapshot()["calls"] == [{"id": 1, "state": "done", "user": "x", "text": "y"}]
+
+
+def test_listeners():
+    hub, seen = EventHub(), []
+    hub.listen(lambda kind, data: seen.append((kind, data)))
+    hub.emit("status", text="Online")
+    assert seen == [("status", {"text": "Online"})]
