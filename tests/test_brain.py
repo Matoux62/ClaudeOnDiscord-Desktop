@@ -112,3 +112,10 @@ def test_selected_model_is_used(api, brain, credentials, settings, model, fallba
     asyncio.run(brain.reply(CTX))
     assert api.requests[0]["model"] == model
     assert api.requests[0].get("fallbacks") == fallback
+
+
+def test_selected_effort_is_used(api, brain, credentials, settings):
+    credentials.add_key("a", KEY_A)
+    settings.update({"effort": "low"})
+    asyncio.run(brain.reply(CTX))
+    assert api.requests[0]["output_config"] == {"effort": "low"}

@@ -122,3 +122,27 @@ export function toggle(checked, onchange, label) {
     },
   });
 }
+
+export function segmented(options, value, onchange, label) {
+  const root = h("div", { class: "segmented", role: "group", "aria-label": label });
+  const select = (v) => {
+    for (const b of root.children) b.setAttribute("aria-pressed", String(b.dataset.value === v));
+  };
+  for (const [v, text] of options) {
+    root.append(h("button", {
+      type: "button", "data-value": v,
+      onclick: async () => {
+        const previous = root.querySelector('[aria-pressed="true"]')?.dataset.value;
+        select(v);
+        try {
+          await onchange(v);
+        } catch (e) {
+          select(previous);
+          toast(e.message, "bad");
+        }
+      },
+    }, text));
+  }
+  select(value);
+  return root;
+}

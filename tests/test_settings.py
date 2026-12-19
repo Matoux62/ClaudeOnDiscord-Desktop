@@ -13,9 +13,18 @@ def test_settings_survive_restart(path):
     assert Settings(path).get("bot_name") == "Claude Bot"
 
 
-@pytest.mark.parametrize("bad", [{"bot_name": "  "}, {"bot_name": "x" * 33}, {"theme": "pink"},
-                                 {"theme": []}, {"accent": "red"}, {"reply_on_name": 1}, {"claude_model": "gpt"},
-                                 {"accent": "#12345g"}, {"unknown": 1}])
+@pytest.mark.parametrize("bad", [
+    {"bot_name": "  "},
+    {"bot_name": "x" * 33},
+    {"theme": "pink"},
+    {"theme": []},
+    {"accent": "red"},
+    {"reply_on_name": 1},
+    {"claude_model": "gpt"},
+    {"effort": "max"},
+    {"accent": "#12345g"},
+    {"unknown": 1},
+])
 def test_invalid_changes_are_rejected(path, bad):
     settings = Settings(path)
     with pytest.raises(ValueError):

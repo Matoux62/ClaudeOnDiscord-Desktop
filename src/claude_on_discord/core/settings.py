@@ -16,6 +16,7 @@ DEFAULTS: dict[str, Any] = {
     "claude_model": "claude-haiku-5-5",
     "auto_channels": [],
     "reply_on_name": True,
+    "effort": "medium",
     "last_guild": "",
     "last_channel": "",
 }
@@ -60,6 +61,12 @@ def _ids(v: Any) -> list[str]:
     return list(dict.fromkeys(_id(x) for x in v if x))
 
 
+def _effort(v: Any) -> str:
+    if v not in ("low", "medium", "high"):
+        raise ValueError("Thinking is low, medium or high.")
+    return v
+
+
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
@@ -67,6 +74,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "claude_model": _model,
     "auto_channels": _ids,
     "reply_on_name": _bool,
+    "effort": _effort,
     "last_guild": _id,
     "last_channel": _id,
 }

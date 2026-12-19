@@ -9,7 +9,6 @@ from ..core.credentials import CredentialStore
 from ..core.prompts import DEFAULT_TEXT, render
 from ..core.settings import Settings
 
-_EFFORT = "medium"
 # Thinking counts toward this limit, so a low value could leave no room for the reply.
 _MAX_TOKENS = 8000
 _TIMEOUT_SECONDS = 90.0
@@ -69,7 +68,7 @@ class ClaudeBrain:
             "max_tokens": _MAX_TOKENS,
             "system": render(DEFAULT_TEXT, name),
             "messages": [{"role": "user", "content": build_user_message(ctx, name)}],
-            "output_config": {"effort": _EFFORT},
+            "output_config": {"effort": self._settings.get("effort")},
         }
 
     async def reply(self, ctx: Context) -> str:
