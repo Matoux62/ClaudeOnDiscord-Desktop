@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import itertools
 import re
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import anthropic
 
@@ -106,6 +108,7 @@ class ClaudeBrain:
         self._prompts = prompts
         self._usage = usage
         self._hub = hub
+        self._call_ids = itertools.count(1)
         self._client: anthropic.AsyncAnthropic | None = None
         self._client_secret = ""
 
@@ -145,11 +148,18 @@ class ClaudeBrain:
         params = self.request_params(ctx, system)
         model = params["model"]
         start = time.perf_counter()
+        call_id = next(self._call_ids)
+        self._hub.emit("call", id=call_id, ts=time.time(), channel=channel, model=model, state="pending",
+                       effort=params["output_config"]["effort"], targets=list(ctx.timeout_targets or {}),
+                       system=params["system"], user=params["messages"][0]["content"])
 
         def record(served: str, tokens: Tokens, cost: float | None, ok: bool) -> None:
             self._usage.record(key_id=key_id, channel=channel, model=served, tokens=tokens, cost=cost,
                                seconds=time.perf_counter() - start, ok=ok)
             self._hub.emit("usage")
+
+        def finish(state: str, **data: Any) -> None:
+            self._hub.emit("call", id=call_id, state=state, seconds=time.perf_counter() - start, **data)
 
         try:
             if model in _FALLBACK_MODELS:
@@ -158,16 +168,24 @@ class ClaudeBrain:
                 response = await client.messages.create(**params)
         except anthropic.APIError as exc:
             record(model, Tokens(), 0.0, ok=False)
-            raise BrainError(explain(exc)) from exc
+            message = explain(exc)
+            finish("error", error=message)
+            raise BrainError(message) from exc
         tokens, cost = measure(model, response.model, response.usage)
         record(response.model, tokens, cost, ok=True)
+        facts = {"served_by": response.model, "input": tokens.input + tokens.cache_read + tokens.cache_write,
+                 "output": tokens.output, "cost": cost}
         if response.stop_reason == "refusal":
-            raise BrainError("Claude declined to answer this conversation.")
+            message = "Claude declined to answer this conversation."
+            finish("error", error=message, **facts)
+            raise BrainError(message)
         text = "".join(b.text for b in response.content if b.type == "text").strip()
         text = _strip_prefix(text, self._settings.get("bot_name"))[:_DISCORD_LIMIT]
         timeout = parse_timeout(response.content, ctx.timeout_targets)
         if timeout and not text:
             text = f"{timeout.name}, {timeout.minutes} min \N{WAVING HAND SIGN}"
+        request = f"{timeout.name}, {timeout.minutes} min ({timeout.reason})" if timeout else ""
+        finish("done", text=text, timeout=request, **facts)
         return text, timeout
 
 

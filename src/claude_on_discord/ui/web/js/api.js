@@ -11,7 +11,8 @@ export async function call(method, ...args) {
 }
 
 export async function refresh() {
-  Object.assign(state, await call("snapshot"));
+  const snapshot = await call("snapshot");
+  Object.assign(state, snapshot, { calls: new Map(snapshot.calls.map((c) => [c.id, c])) });
 }
 
 export async function save(changes) {

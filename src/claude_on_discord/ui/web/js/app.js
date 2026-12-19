@@ -84,6 +84,9 @@ async function poll() {
       } else if (kind === "log") {
         state.logs = [...state.logs.slice(-399), data];
         if (data.level === "error") toast(data.text, "bad");
+      } else if (kind === "call") {
+        state.calls.set(data.id, { ...state.calls.get(data.id), ...data });
+        if (state.calls.size > 100) state.calls.delete(state.calls.keys().next().value);
       } else if (kind === "intercept") {
         state.intercepts = [...state.intercepts.filter((i) => i.id !== data.id), data];
         drawBadge();

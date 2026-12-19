@@ -177,3 +177,15 @@ def test_monthly_limit_blocks_calls(api, brain, credentials, settings):
     with pytest.raises(BrainError, match="monthly limit"):
         asyncio.run(brain.reply(CTX, "#general"))
     assert len(api.requests) == 2
+
+
+def test_calls_can_be_inspected_without_the_key(api, brain, credentials, hub):
+    credentials.add_key("a", KEY_A)
+    asyncio.run(brain.reply(CTX, "#general"))
+    (call,) = hub.snapshot()["calls"]
+    assert (call["state"], call["text"], call["input"]) == ("done", "hi", 1000)
+    assert "yo" in call["user"] and KEY_A not in json.dumps(call)
+    api.stop_reason = "refusal"
+    with pytest.raises(BrainError):
+        asyncio.run(brain.reply(CTX, "#general"))
+    assert hub.snapshot()["calls"][1]["state"] == "error"

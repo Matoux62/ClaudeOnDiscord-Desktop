@@ -16,10 +16,11 @@ class EventHub:
         self._events: deque[dict] = deque(maxlen=size)
         self._seq = 0
         self._logs: deque[dict] = deque(maxlen=400)
+        self._calls: dict[int, dict] = {}
 
     def snapshot(self) -> dict:
         with self._lock:
-            return {"seq": self._seq, "logs": list(self._logs)}
+            return {"seq": self._seq, "logs": list(self._logs), "calls": list(self._calls.values())}
 
     def emit(self, kind: str, **data: Any) -> None:
         with self._lock:
@@ -27,6 +28,10 @@ class EventHub:
             self._events.append({"seq": self._seq, "kind": kind, "data": data})
             if kind == "log":
                 self._logs.append(data)
+            elif kind == "call":
+                self._calls[data["id"]] = {**self._calls.get(data["id"], {}), **data}
+                while len(self._calls) > 100:
+                    del self._calls[next(iter(self._calls))]
 
     def log(self, level: str, text: str) -> None:
         log.log(_LEVELS.get(level, logging.INFO), text)

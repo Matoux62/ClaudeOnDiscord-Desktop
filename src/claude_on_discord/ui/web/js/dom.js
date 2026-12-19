@@ -117,6 +117,7 @@ export const fmt = {
     long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short" }),
   model: (id) => state.models.find((m) => m.id === id)?.label
     ?? id.replace(/^claude-/, "").replace(/-(\d+)-(\d+)$/, " $1.$2").replace(/^./, (c) => c.toUpperCase()),
+  seconds: (s) => `${s.toFixed(1)} s`,
   int: (n) => Math.round(n).toLocaleString("en"),
   compact: (n) => (n < 10000 ? fmt.int(n)
     : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n)),

@@ -25,3 +25,10 @@ def test_snapshot_keeps_the_logs():
     hub.emit("status")
     snapshot = hub.snapshot()
     assert snapshot["seq"] == 2 and [line["text"] for line in snapshot["logs"]] == ["one"]
+
+
+def test_snapshot_merges_the_steps_of_a_call():
+    hub = EventHub()
+    hub.emit("call", id=1, state="pending", user="x")
+    hub.emit("call", id=1, state="done", text="y")
+    assert hub.snapshot()["calls"] == [{"id": 1, "state": "done", "user": "x", "text": "y"}]
