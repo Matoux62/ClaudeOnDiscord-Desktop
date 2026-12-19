@@ -11,6 +11,7 @@ import discord
 
 from ..core.credentials import CredentialStore
 from ..core.events import EventHub
+from . import brain
 
 log = logging.getLogger(__name__)
 
@@ -132,3 +133,6 @@ class BotController:
         async def on_disconnect() -> None:
             if self.client is client and self._status["state"] == "online":
                 self._set_status("retrying", "Reconnecting…")
+
+    def check_key(self, secret: str) -> None:
+        self._call(brain.check_key(secret), timeout=45.0)

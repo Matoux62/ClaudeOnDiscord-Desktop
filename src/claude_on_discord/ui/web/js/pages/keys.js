@@ -41,6 +41,7 @@ export function mount(root) {
       h("div", { class: "row" }, h("span", { class: "title ellipsis" }, k.label), active && h("span", { class: "tag" }, "Active")),
       h("div", { class: "muted small" }, `${k.hint}, added on ${new Date(k.added * 1000).toLocaleDateString("en", { dateStyle: "medium" })}`)),
     !active && button("Use", async () => update(await call("activate_key", k.id))),
+    button("Test", async () => { await call("check_key", k.id); toast(`"${k.label}" works.`); }, { kind: "quiet" }),
     button("Rename", () => renameKey(k), { kind: "quiet" }),
     button("Delete", () => removeKey(k), { kind: "quiet danger" }));
 
@@ -53,8 +54,15 @@ export function mount(root) {
       ],
     });
     if (!answer) return;
+    const known = new Set(state.credentials.keys.map((k) => k.id));
     update(await call("add_key", answer.label, answer.secret));
-    toast("Key added.");
+    const added = state.credentials.keys.find((k) => !known.has(k.id));
+    try {
+      await call("check_key", added.id);
+    } catch (e) {
+      throw new Error(`Key added, but the test failed. ${e.message}`);
+    }
+    toast("Key added, it works.");
   }
 
   async function renameKey(k) {

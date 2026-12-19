@@ -5,8 +5,9 @@ import logging
 import webbrowser
 from collections.abc import Callable
 
+from ..bot.brain import BrainError
 from ..bot.controller import BotController, BotError
-from ..core.credentials import CredentialStore
+from ..core.credentials import CredentialError, CredentialStore
 from ..core.events import EventHub
 from ..core.settings import Settings
 
@@ -23,7 +24,7 @@ def endpoint(method: Callable) -> Callable:
     def wrapper(self: Api, *args):
         try:
             return {"ok": True, "data": method(self, *args)}
-        except (BotError, ValueError) as exc:
+        except (BotError, BrainError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
         except Exception as exc:
             log.exception("%s failed", method.__name__)
@@ -104,3 +105,10 @@ class Api:
     def activate_key(self, key_id: str) -> dict:
         self._credentials.activate_key(key_id)
         return self._credentials.public()
+
+    @endpoint
+    def check_key(self, key_id: str) -> None:
+        secret = self._credentials.key_secret(key_id)
+        if not secret:
+            raise CredentialError("This key is missing from Windows Credential Manager. Delete it and add it again.")
+        self._bot.check_key(secret)
