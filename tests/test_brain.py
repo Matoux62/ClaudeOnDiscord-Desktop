@@ -67,8 +67,8 @@ def test_check_key_without_network(monkeypatch):
 
 
 @pytest.fixture
-def brain(settings, credentials, prompts):
-    return ClaudeBrain(settings, credentials, prompts)
+def brain(settings, credentials, prompts, usage, hub):
+    return ClaudeBrain(settings, credentials, prompts, usage, hub)
 
 
 CTX = Context(transcript="[21:00] Paul: yo", mention_author="Paul")
@@ -76,7 +76,7 @@ CTX = Context(transcript="[21:00] Paul: yo", mention_author="Paul")
 
 def test_reply(api, brain, credentials):
     credentials.add_key("a", KEY_A)
-    assert asyncio.run(brain.reply(CTX)) == ("hi", None)
+    assert asyncio.run(brain.reply(CTX, "#general")) == ("hi", None)
     (sent,) = api.requests
     assert sent["system"].startswith("You are Claude,")
     assert "[21:00] Paul: yo" in sent["messages"][0]["content"]
@@ -86,30 +86,30 @@ def test_reply(api, brain, credentials):
 def test_changing_key_applies_to_the_next_reply(api, brain, credentials):
     async def run():
         credentials.add_key("a", KEY_A)
-        await brain.reply(CTX)
+        await brain.reply(CTX, "#general")
         credentials.activate_key(credentials.add_key("b", KEY_B))
-        await brain.reply(CTX)
+        await brain.reply(CTX, "#general")
     asyncio.run(run())
     assert api.keys == [KEY_A, KEY_B]
 
 
 def test_reply_errors_are_explained(api, brain, credentials):
     with pytest.raises(BrainError, match="No Claude API key"):
-        asyncio.run(brain.reply(CTX))
+        asyncio.run(brain.reply(CTX, "#general"))
     credentials.add_key("a", KEY_A)
     api.status = 400
     with pytest.raises(BrainError, match="credit has run out"):
-        asyncio.run(brain.reply(CTX))
+        asyncio.run(brain.reply(CTX, "#general"))
     api.status, api.stop_reason = 200, "refusal"
     with pytest.raises(BrainError, match="declined"):
-        asyncio.run(brain.reply(CTX))
+        asyncio.run(brain.reply(CTX, "#general"))
 
 
 @pytest.mark.parametrize(("model", "fallback"), [("claude-haiku-5-5", None), ("claude-opus-5-5", "default")])
 def test_selected_model_is_used(api, brain, credentials, settings, model, fallback):
     credentials.add_key("a", KEY_A)
     settings.update({"claude_model": model})
-    asyncio.run(brain.reply(CTX))
+    asyncio.run(brain.reply(CTX, "#general"))
     assert api.requests[0]["model"] == model
     assert api.requests[0].get("fallbacks") == fallback
 
@@ -117,7 +117,7 @@ def test_selected_model_is_used(api, brain, credentials, settings, model, fallba
 def test_selected_effort_is_used(api, brain, credentials, settings):
     credentials.add_key("a", KEY_A)
     settings.update({"effort": "low"})
-    asyncio.run(brain.reply(CTX))
+    asyncio.run(brain.reply(CTX, "#general"))
     assert api.requests[0]["output_config"] == {"effort": "low"}
 
 
@@ -128,10 +128,10 @@ def timeout_call(member="Paul", minutes=5):
 
 def test_timeout_is_only_offered_for_allowed_members(api, brain, credentials):
     credentials.add_key("a", KEY_A)
-    asyncio.run(brain.reply(CTX))
+    asyncio.run(brain.reply(CTX, "#general"))
     assert "tools" not in api.requests[0] and "timeout_member" not in api.requests[0]["system"]
     api.content = [{"type": "text", "text": "bye"}, timeout_call()]
-    text, timeout = asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2})))
+    text, timeout = asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2}), "#general"))
     assert (text, timeout.user_id, timeout.minutes) == ("bye", 2, 5)
     assert api.requests[1]["tools"][0]["input_schema"]["properties"]["member"]["enum"] == ["Paul"]
     assert "Timeouts" in api.requests[1]["system"]
@@ -141,18 +141,29 @@ def test_timeout_is_only_offered_for_allowed_members(api, brain, credentials):
 def test_invalid_timeouts_are_ignored(api, brain, credentials, call):
     credentials.add_key("a", KEY_A)
     api.content = [{"type": "text", "text": "bye"}, call]
-    assert asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2}))) == ("bye", None)
+    assert asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2}), "#general")) == ("bye", None)
 
 
 def test_active_prompt_is_used(api, brain, credentials, prompts):
     credentials.add_key("a", KEY_A)
     prompts.select("text", prompts.create("text", "Pirate", "{bot_name} is a pirate {here}"))
-    asyncio.run(brain.reply(CTX))
+    asyncio.run(brain.reply(CTX, "#general"))
     assert api.requests[0]["system"] == "Claude is a pirate {here}"
 
 
 def test_custom_timeout_rules_are_used(api, brain, credentials, prompts):
     credentials.add_key("a", KEY_A)
     prompts.select("moderation", prompts.create("moderation", "Soft", "{bot_name} is very patient"))
-    asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2})))
+    asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2}), "#general"))
     assert api.requests[0]["system"].endswith("Claude is very patient")
+
+
+def test_calls_are_counted(api, brain, credentials, usage):
+    credentials.add_key("a", KEY_A)
+    asyncio.run(brain.reply(CTX, "#general"))
+    api.status = 400
+    with pytest.raises(BrainError):
+        asyncio.run(brain.reply(CTX, "#general"))
+    total = usage.report(1, credentials.active_key()[0])["total"]
+    assert (total["calls"], total["errors"], total["input"], total["output"]) == (2, 1, 1000, 100)
+    assert total["cost"] == pytest.approx((1000 * 0.10 + 100 * 0.50) / 1e6)

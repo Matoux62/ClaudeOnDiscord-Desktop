@@ -6,11 +6,13 @@ import * as home from "./pages/home.js";
 import * as keys from "./pages/keys.js";
 import * as prompts from "./pages/prompts.js";
 import * as settings from "./pages/settings.js";
+import * as usage from "./pages/usage.js";
 
 const PAGES = {
   home: ["Home", "home", home],
   channels: ["Channels", "chat", channels],
   prompts: ["Prompts", "prompt", prompts],
+  usage: ["Usage", "chart", usage],
   keys: ["Keys", "key", keys],
   settings: ["Settings", "settings", settings],
 };

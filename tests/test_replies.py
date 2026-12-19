@@ -30,7 +30,7 @@ class FakeBrain:
         self.gate = threading.Event()
         self.gate.set()
 
-    async def reply(self, ctx, system=None):
+    async def reply(self, ctx, channel, system=None):
         self.contexts.append(ctx)
         self.system = system
         while not self.gate.is_set():

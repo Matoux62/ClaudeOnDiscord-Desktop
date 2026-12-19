@@ -42,4 +42,5 @@ DATA_DIR = _data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 KEYS_FILE = DATA_DIR / "keys.json"
 PROMPTS_FILE = DATA_DIR / "prompts.json"
+USAGE_DB = DATA_DIR / "usage.db"
 NAMES_FILE = DATA_DIR / "names.json"

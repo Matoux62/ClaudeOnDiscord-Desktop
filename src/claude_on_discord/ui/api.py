@@ -14,11 +14,13 @@ from ..core.events import EventHub
 from ..core.names import NameStore
 from ..core.prompts import PromptStore
 from ..core.settings import Settings
+from ..core.usage import UsageStore
 
 log = logging.getLogger(__name__)
 
 _LINKS = {
     "claude_keys": "https://platform.claude.com/settings/keys",
+    "claude_usage": "https://platform.claude.com/usage",
     "discord_portal": "https://discord.com/developers/applications",
 }
 
@@ -38,12 +40,13 @@ def endpoint(method: Callable) -> Callable:
 
 class Api:
     def __init__(self, settings: Settings, credentials: CredentialStore, names: NameStore,
-                 prompts: PromptStore, hub: EventHub, bot: BotController,
+                 prompts: PromptStore, usage: UsageStore, hub: EventHub, bot: BotController,
                  paint_title_bar: Callable[[str, str, bool], None]) -> None:
         self._settings = settings
         self._credentials = credentials
         self._names = names
         self._prompts = prompts
+        self._usage = usage
         self._hub = hub
         self._bot = bot
         self._paint_title_bar = paint_title_bar
@@ -182,3 +185,7 @@ class Api:
     @endpoint
     def try_prompt(self, text: str, sample: str) -> str:
         return self._bot.try_prompt(text, sample)
+
+    @endpoint
+    def usage(self, days: int, key_id: str = "") -> dict:
+        return self._usage.report(int(days), key_id)

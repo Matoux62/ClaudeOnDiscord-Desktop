@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass
 
 import anthropic
 
 from ..core.credentials import CredentialStore
+from ..core.events import EventHub
+from ..core.pricing import Tokens, measure
 from ..core.prompts import MODERATION, TEXT, PromptStore, render
 from ..core.settings import Settings
+from ..core.usage import UsageStore
 
 # Thinking counts toward this limit, so a low value could leave no room for the reply.
 _MAX_TOKENS = 8000
@@ -95,22 +99,25 @@ def build_user_message(ctx: Context, bot_name: str) -> str:
 
 
 class ClaudeBrain:
-    def __init__(self, settings: Settings, credentials: CredentialStore, prompts: PromptStore) -> None:
+    def __init__(self, settings: Settings, credentials: CredentialStore, prompts: PromptStore,
+                 usage: UsageStore, hub: EventHub) -> None:
         self._settings = settings
         self._credentials = credentials
         self._prompts = prompts
+        self._usage = usage
+        self._hub = hub
         self._client: anthropic.AsyncAnthropic | None = None
         self._client_secret = ""
 
-    def _get_client(self) -> anthropic.AsyncAnthropic:
-        _, secret = self._credentials.active_key()
+    def _get_client(self) -> tuple[anthropic.AsyncAnthropic, str]:
+        key_id, secret = self._credentials.active_key()
         if not secret:
             raise BrainError("No Claude API key. Add one in the Keys page.")
         if self._client is None or secret != self._client_secret:
             # The previous client is left open: a reply may still be using it.
             self._client = anthropic.AsyncAnthropic(api_key=secret, max_retries=2, timeout=_TIMEOUT_SECONDS)
             self._client_secret = secret
-        return self._client
+        return self._client, key_id
 
     def request_params(self, ctx: Context, system: str | None = None) -> dict:
         name = self._settings.get("bot_name")
@@ -127,16 +134,27 @@ class ClaudeBrain:
             params["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         return params
 
-    async def reply(self, ctx: Context, system: str | None = None) -> tuple[str, TimeoutRequest | None]:
-        client = self._get_client()
+    async def reply(self, ctx: Context, channel: str, system: str | None = None) -> tuple[str, TimeoutRequest | None]:
+        client, key_id = self._get_client()
         params = self.request_params(ctx, system)
+        model = params["model"]
+        start = time.perf_counter()
+
+        def record(served: str, tokens: Tokens, cost: float | None, ok: bool) -> None:
+            self._usage.record(key_id=key_id, channel=channel, model=served, tokens=tokens, cost=cost,
+                               seconds=time.perf_counter() - start, ok=ok)
+            self._hub.emit("usage")
+
         try:
-            if params["model"] in _FALLBACK_MODELS:
+            if model in _FALLBACK_MODELS:
                 response = await client.beta.messages.create(**params, **_FALLBACK_ARGS)
             else:
                 response = await client.messages.create(**params)
         except anthropic.APIError as exc:
+            record(model, Tokens(), 0.0, ok=False)
             raise BrainError(explain(exc)) from exc
+        tokens, cost = measure(model, response.model, response.usage)
+        record(response.model, tokens, cost, ok=True)
         if response.stop_reason == "refusal":
             raise BrainError("Claude declined to answer this conversation.")
         text = "".join(b.text for b in response.content if b.type == "text").strip()

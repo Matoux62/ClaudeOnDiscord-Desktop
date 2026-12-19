@@ -10,6 +10,7 @@ const ICONS = {
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M4 15h16",
   prompt: "M5 19h14M6 15l9.5-9.5 3 3L9 18H6z",
   copy: "M9 9h10v11H9zM5 15V4h10",
+  chart: "M5 20V10M12 20V4M19 20v-7",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   key: "M14.5 13.5a4.5 4.5 0 1 0-4-4L4 16v4h4v-2h2v-2h2zM16 8h.01",
   plus: "M12 5v14M5 12h14",
@@ -107,6 +108,14 @@ export const fmt = {
     const d = new Date(ts * 1000);
     if (d.toDateString() === new Date().toDateString()) return fmt.time(ts);
     return `${d.toLocaleDateString("en", { day: "numeric", month: "short" })}, ${fmt.time(ts)}`;
+  },
+  int: (n) => Math.round(n).toLocaleString("en"),
+  compact: (n) => (n < 10000 ? fmt.int(n)
+    : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n)),
+  // Most calls cost far less than a cent, so small amounts keep more digits.
+  usd: (n) => {
+    const digits = n === 0 || n >= 1 ? 2 : n >= 0.01 ? 3 : 5;
+    return `$${n.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: digits })}`;
   },
 };
 

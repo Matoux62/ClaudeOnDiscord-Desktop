@@ -6,6 +6,7 @@ from claude_on_discord.core.events import EventHub
 from claude_on_discord.core.names import NameStore
 from claude_on_discord.core.prompts import PromptStore
 from claude_on_discord.core.settings import Settings
+from claude_on_discord.core.usage import UsageStore
 
 TOKEN = "M" * 26 + "." + "G" * 6 + "." + "Z" * 34 + "last"
 KEY_A = "sk-ant-api03-" + "a" * 40 + "AAAA"
@@ -56,3 +57,10 @@ def names(tmp_path):
 @pytest.fixture
 def prompts(tmp_path):
     return PromptStore(tmp_path / "prompts.json")
+
+
+@pytest.fixture
+def usage():
+    store = UsageStore(":memory:")
+    yield store
+    store.close()

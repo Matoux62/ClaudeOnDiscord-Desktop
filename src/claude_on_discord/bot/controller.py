@@ -379,7 +379,7 @@ class BotController:
         # Discord would keep showing the typing indicator during the review, so it only appears afterwards.
         review = self.settings.get("intercept_replies")
         async with contextlib.nullcontext() if review else channel.typing():
-            text, timeout = await self.brain.reply(context)
+            text, timeout = await self.brain.reply(context, f"#{channel.name}")
         if not text:
             self.hub.log("warn", f"#{channel.name}: Claude had nothing to say.")
             return
@@ -489,7 +489,7 @@ class BotController:
         author = lines[-1].split("] ", 1)[-1].split(":", 1)[0].strip()[:40]
         context = Context(transcript=sample.strip(), now=now_sentence(datetime.now().astimezone()),
                           mention_author=author)
-        return self._call(self.brain.reply(context, system), timeout=200.0)[0]
+        return self._call(self.brain.reply(context, "Prompt test", system), timeout=200.0)[0]
 
     def check_key(self, secret: str) -> None:
         self._call(check_key(secret), timeout=45.0)
