@@ -122,3 +122,7 @@ class Api:
     @endpoint
     def send(self, channel_id: str, text: str, reply_to: str = "") -> None:
         self._bot.send(channel_id, text, reply_to)
+
+    @endpoint
+    def delete_message(self, channel_id: str, message_id: str) -> None:
+        self._bot.delete_message(channel_id, message_id)

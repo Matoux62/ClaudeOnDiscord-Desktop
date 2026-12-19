@@ -241,5 +241,13 @@ class BotController:
             await channel.send(text, reference=reference, allowed_mentions=mentions)
         self._discord(run())
 
+    def delete_message(self, channel_id: str, message_id: str) -> None:
+        async def run() -> None:
+            message = await self._channel(channel_id).fetch_message(int(message_id))
+            if message.author.id != self.client.user.id:
+                raise BotError("Only the bot's own messages can be deleted.")
+            await message.delete()
+        self._discord(run())
+
     def check_key(self, secret: str) -> None:
         self._call(brain.check_key(secret), timeout=45.0)

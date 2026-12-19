@@ -1,5 +1,5 @@
 import { call, state } from "../api.js";
-import { button, fmt, h, icon, linkify, notice } from "../dom.js";
+import { ask, button, fmt, h, icon, linkify, notice } from "../dom.js";
 
 const GROUP_SECONDS = 420;
 
@@ -146,7 +146,15 @@ export function mount(root) {
         !m.text && m.embeds.map((e) => h("div", { class: "muted" }, e)),
         empty && h("span", { class: "muted" }, state.status.bot?.content_intent ? "(empty message)" : "(text hidden by Discord)")),
       channel()?.writable && h("div", { class: "tools" },
-        button("", () => setReply(m), { icon: "reply", kind: "quiet", title: "Reply" })));
+        button("", () => setReply(m), { icon: "reply", kind: "quiet", title: "Reply" }),
+        a.me && button("", () => remove(m), { icon: "trash", kind: "quiet danger", title: "Delete" })));
+  }
+
+  async function remove(m) {
+    const ok = await ask({
+      title: "Delete this message?", text: "It will disappear from Discord for everyone.", confirm: "Delete", danger: true,
+    });
+    if (ok) await call("delete_message", channelId, m.id);
   }
 
   function start() {

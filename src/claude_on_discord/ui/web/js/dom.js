@@ -4,6 +4,7 @@ const ICONS = {
   send: "M4 12 20 4l-5 16-3-7z",
   reply: "M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6",
   x: "M6 6l12 12M18 6 6 18",
+  trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M4 15h16",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   key: "M14.5 13.5a4.5 4.5 0 1 0-4-4L4 16v4h4v-2h2v-2h2zM16 8h.01",
