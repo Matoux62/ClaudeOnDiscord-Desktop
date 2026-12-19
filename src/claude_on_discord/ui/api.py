@@ -23,8 +23,9 @@ def endpoint(method: Callable) -> Callable:
 
 
 class Api:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, paint_title_bar: Callable[[str, str, bool], None]) -> None:
         self._settings = settings
+        self._paint_title_bar = paint_title_bar
 
     @endpoint
     def snapshot(self) -> dict:
@@ -33,3 +34,7 @@ class Api:
     @endpoint
     def update_settings(self, changes: dict) -> dict:
         return self._settings.update(changes)
+
+    @endpoint
+    def paint_title_bar(self, background: str, text: str, dark: bool) -> None:
+        self._paint_title_bar(background, text, dark)
