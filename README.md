@@ -1,5 +1,7 @@
 # Claude on Discord
 
+> This is a vibe-coded project: the code was written by Claude, guided and tested by a human.
+
 A Windows app that runs a Claude-powered Discord bot in your text channels. It starts with your PC, stays near the clock and is controlled from a desktop window.
 
 ![Home page](docs/screenshots/home.png)
