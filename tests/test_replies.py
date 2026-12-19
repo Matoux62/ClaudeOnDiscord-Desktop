@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
+from claude_on_discord.bot import controller as module
 from claude_on_discord.bot.brain import BrainError
 from claude_on_discord.bot.controller import BotController, BotError
 
@@ -46,7 +47,8 @@ class Typing:
 
 
 @pytest.fixture
-def world(settings, credentials, hub):
+def world(settings, credentials, hub, monkeypatch):
+    monkeypatch.setattr(module, "_AUTO_PAUSE", 0.0)
     brain = FakeBrain()
     bot = BotController(settings, credentials, brain, hub)
     guild = MagicMock()
@@ -79,7 +81,12 @@ def world(settings, credentials, hub):
         history.append(m)
         return m
 
-    yield NS(bot=bot, brain=brain, channel=channel, guild=guild, history=history, message=message,
+    def receive(m):
+        async def run():
+            bot._maybe_auto_reply(m)
+        bot._call(run())
+
+    yield NS(receive=receive, bot=bot, brain=brain, channel=channel, guild=guild, history=history, message=message,
              settings=settings, hub=hub)
     bot.loop.call_soon_threadsafe(bot.loop.stop)
 
@@ -120,3 +127,29 @@ def test_react_in_an_empty_channel(world):
     world.bot.react("11")
     wait_until(lambda: logs(world))
     assert "nothing to read" in logs(world)[0]
+
+
+def test_auto_reply_only_where_enabled_and_when_mentioned(world):
+    w = world
+    w.receive(w.message("hey", mention=True))
+    w.settings.update({"auto_channels": ["11"]})
+    w.receive(w.message("nothing to see"))
+    w.receive(w.message("myself", uid=1, mention=True))
+    target = w.message("you there?", mention=True)
+    w.receive(target)
+    wait_until(lambda: sent(w) == ["hi"])
+    assert [c.mention_author for c in w.brain.contexts] == ["Paul"]
+    target.to_reference.assert_called_once()
+
+
+def test_only_the_latest_mention_is_kept_while_busy(world):
+    w = world
+    w.settings.update({"auto_channels": ["11"]})
+    w.brain.gate.clear()
+    w.receive(w.message("1", name="One", uid=21, mention=True))
+    wait_until(lambda: len(w.brain.contexts) == 1)
+    w.receive(w.message("2", name="Two", uid=22, mention=True))
+    w.receive(w.message("3", name="Three", uid=23, mention=True))
+    w.brain.gate.set()
+    wait_until(lambda: len(sent(w)) == 2)
+    assert [c.mention_author for c in w.brain.contexts] == ["One", "Three"]

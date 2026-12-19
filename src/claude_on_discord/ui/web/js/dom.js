@@ -6,6 +6,7 @@ const ICONS = {
   x: "M6 6l12 12M18 6 6 18",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   spark: "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",
+  bot: "M6 9h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM12 9V5M9.5 13.5v1M14.5 13.5v1",
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M4 15h16",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   key: "M14.5 13.5a4.5 4.5 0 1 0-4-4L4 16v4h4v-2h2v-2h2zM16 8h.01",
@@ -106,3 +107,18 @@ export const fmt = {
     return `${d.toLocaleDateString("en", { day: "numeric", month: "short" })}, ${fmt.time(ts)}`;
   },
 };
+
+export function toggle(checked, onchange, label) {
+  return h("input", {
+    type: "checkbox", role: "switch", class: "switch", checked, "aria-label": label,
+    onchange: async (e) => {
+      const input = e.currentTarget;
+      try {
+        await onchange(input.checked);
+      } catch (error) {
+        input.checked = !input.checked;
+        toast(error.message, "bad");
+      }
+    },
+  });
+}

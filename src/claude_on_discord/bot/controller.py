@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 _RETRY_MIN, _RETRY_MAX = 5.0, 60.0
 _HISTORY = 15
+_AUTO_PAUSE = 3.0
 
 
 class BotError(RuntimeError):
@@ -40,6 +41,8 @@ class BotController:
         self._watched = 0
         self._reacting: set[int] = set()
         self._tasks: set[asyncio.Task] = set()
+        self._auto_pending: dict[int, discord.Message] = {}
+        self._auto_channels: set[int] = set()
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run_loop, name="bot", daemon=True).start()
 
@@ -129,6 +132,7 @@ class BotController:
         try:
             await client.start(token)
         finally:
+            self._auto_pending.clear()
             for task in self._tasks:
                 task.cancel()
             self.client = None
@@ -168,6 +172,7 @@ class BotController:
         async def on_message(message: discord.Message) -> None:
             if message.channel.id == self._watched:
                 self.hub.emit("message", message=self._view(message))
+            self._maybe_auto_reply(message)
 
         @client.event
         async def on_message_edit(_: discord.Message, after: discord.Message) -> None:
@@ -278,10 +283,38 @@ class BotController:
         task.add_done_callback(self._tasks.discard)
         return task
 
-    async def _react_safely(self, channel: discord.TextChannel) -> None:
+    def _mentions_me(self, message: discord.Message) -> bool:
+        me = self.client.user
+        if me in message.mentions:
+            return True
+        ref = message.reference.resolved if message.reference else None
+        return isinstance(ref, discord.Message) and ref.author.id == me.id
+
+    def _maybe_auto_reply(self, message: discord.Message) -> None:
+        if (message.author.bot or message.is_system() or not isinstance(message.channel, discord.TextChannel)
+                or str(message.channel.id) not in self.settings.get("auto_channels")
+                or not self._mentions_me(message)):
+            return
+        # While Claude is busy in a channel, only the latest mention is kept.
+        self._auto_pending[message.channel.id] = message
+        if message.channel.id not in self._auto_channels:
+            self._auto_channels.add(message.channel.id)
+            self._spawn(self._auto_reply(message.channel.id))
+
+    async def _auto_reply(self, channel_id: int) -> None:
+        try:
+            while channel_id in self._auto_pending:
+                if channel_id not in self._reacting:
+                    trigger = self._auto_pending.pop(channel_id)
+                    await self._react_safely(trigger.channel, trigger)
+                await asyncio.sleep(_AUTO_PAUSE)
+        finally:
+            self._auto_channels.discard(channel_id)
+
+    async def _react_safely(self, channel: discord.TextChannel, trigger: discord.Message | None = None) -> None:
         self._reacting.add(channel.id)
         try:
-            await self._react(channel)
+            await self._react(channel, trigger)
         except (BrainError, BotError) as exc:
             self.hub.log("error", f"#{channel.name}: {exc}")
         except discord.HTTPException as exc:
@@ -292,25 +325,36 @@ class BotController:
         finally:
             self._reacting.discard(channel.id)
 
-    async def _react(self, channel: discord.TextChannel) -> None:
+    async def _react(self, channel: discord.TextChannel, trigger: discord.Message | None) -> None:
         me_id = self.client.user.id
         messages = [m async for m in channel.history(limit=_HISTORY)][::-1]
         if not messages:
             raise BotError("there is nothing to read in this channel.")
-        if not self.client.intents.message_content and not any(m.content for m in messages if m.author.id != me_id):
+        if not trigger and not self.client.intents.message_content and not any(
+                m.content for m in messages if m.author.id != me_id):
             raise BotError("Discord hides message text. Turn on Message Content Intent in the Developer Portal.")
+
+        since_me = []
+        for m in reversed(messages):
+            if m.author.id == me_id:
+                break
+            since_me.append(m)
+        target = trigger or next((m for m in since_me if not m.author.bot and self._mentions_me(m)), None)
+
         now = datetime.now().astimezone()
         context = Context(
             transcript="\n".join(transcript_line(m, me_id, self._name_of, now) for m in messages),
             now=now_sentence(now),
-            last_is_mine=messages[-1].author.id == me_id,
+            mention_author=self._name_of(target.author) if target else None,
+            last_is_mine=target is None and not since_me,
         )
         async with channel.typing():
             text = await self.brain.reply(context)
         if not text:
             self.hub.log("warn", f"#{channel.name}: Claude had nothing to say.")
             return
-        await channel.send(text)
+        reference = target.to_reference(fail_if_not_exists=False) if target else None
+        await channel.send(text, reference=reference, mention_author=False)
         self.hub.log("bot", f"#{channel.name}: {text}")
 
     def check_key(self, secret: str) -> None:

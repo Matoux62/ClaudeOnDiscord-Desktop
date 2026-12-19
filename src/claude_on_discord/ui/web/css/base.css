@@ -78,6 +78,12 @@ input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid
 .tag { padding: 1px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500; }
 .empty { padding: 28px 16px 8px; text-align: center; color: var(--muted); }
 
+.check { display: flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.switch { appearance: none; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--muted); position: relative; cursor: pointer; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.switch:checked { background: var(--accent); box-shadow: none; }
+.switch:checked::after { transform: translateX(18px); background: var(--on-accent); }
+
 .setting { display: flex; align-items: center; gap: 24px; }
 .setting > :first-child { flex: 1; min-width: 0; }
 .title { font-weight: 500; }
@@ -107,6 +113,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .channel:hover { background: var(--panel); color: var(--text); }
 .channel[aria-current="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
 .channel .icon { width: 16px; height: 16px; }
+.channel .auto { color: var(--accent); line-height: 0; }
 .conversation { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; height: 100vh; }
 .conversation > header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .conversation > header h1 { font-size: 17px; }

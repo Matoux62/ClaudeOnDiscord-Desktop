@@ -1,5 +1,5 @@
-import { call, state } from "../api.js";
-import { ask, button, fmt, h, icon, linkify, notice } from "../dom.js";
+import { call, save, state } from "../api.js";
+import { ask, button, fmt, h, icon, linkify, notice, toast, toggle } from "../dom.js";
 
 const GROUP_SECONDS = 420;
 
@@ -33,7 +33,8 @@ export function mount(root) {
       category = c.category;
       items.push(h("button", {
         class: "channel", type: "button", "aria-current": c.id === channelId ? "true" : undefined, onclick: () => open(c.id),
-      }, icon("hash"), h("span", { class: "grow ellipsis" }, c.name)));
+      }, icon("hash"), h("span", { class: "grow ellipsis" }, c.name),
+      state.settings.auto_channels.includes(c.id) && h("span", { class: "auto", title: "Replies to mentions" }, icon("bot"))));
     }
     items.push(h("div", { class: "invite" }, button("Add to a server", invite, { kind: "quiet", icon: "plus" })));
     const scroll = side.scrollTop;
@@ -99,6 +100,8 @@ export function mount(root) {
         h("div", { class: "grow" },
           h("h1", { class: "ellipsis" }, `# ${c.name}`),
           c.topic && h("div", { class: "muted small ellipsis", title: c.topic }, c.topic)),
+        c.writable && h("label", { class: "check" },
+          toggle(state.settings.auto_channels.includes(id), (on) => setAuto(id, on), "Reply to mentions"), "Reply to mentions"),
         c.writable && button("Make Claude react", () => call("react", id), { icon: "spark" })),
       list,
       h("div", { class: "composer" },
@@ -122,6 +125,13 @@ export function mount(root) {
     } catch (e) {
       if (channelId === id) list.replaceChildren(h("p", { class: "empty" }, e.message));
     }
+  }
+
+  async function setAuto(id, on) {
+    const others = state.settings.auto_channels.filter((c) => c !== id);
+    await save({ auto_channels: on ? [...others, id] : others });
+    drawSide();
+    if (on) toast("Claude will reply to mentions in this channel.");
   }
 
   function drawMessages(toBottom) {

@@ -13,6 +13,7 @@ DEFAULTS: dict[str, Any] = {
     "theme": "midnight",
     "accent": "",
     "bot_name": "Claude",
+    "auto_channels": [],
     "last_guild": "",
     "last_channel": "",
 }
@@ -41,10 +42,15 @@ def _id(v: Any) -> str:
     return str(int(v)) if v else ""
 
 
+def _ids(v: Any) -> list[str]:
+    return list(dict.fromkeys(_id(x) for x in v if x))
+
+
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
     "bot_name": _bot_name,
+    "auto_channels": _ids,
     "last_guild": _id,
     "last_channel": _id,
 }
