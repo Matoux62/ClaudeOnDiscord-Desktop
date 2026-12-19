@@ -42,6 +42,7 @@ def _profile() -> tuple[str, Path]:
 
 # A separate data folder is a separate profile, with its own credentials and its own running instance.
 APP_ID, DATA_DIR = _profile()
+INSTALLED = FROZEN and "CLAUDE_ON_DISCORD_DATA" not in os.environ
 SETTINGS_FILE = DATA_DIR / "settings.json"
 KEYS_FILE = DATA_DIR / "keys.json"
 PROMPTS_FILE = DATA_DIR / "prompts.json"

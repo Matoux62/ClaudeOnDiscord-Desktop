@@ -1,4 +1,5 @@
 import logging
+import sys
 import uuid
 
 import pytest
@@ -33,18 +34,19 @@ def boxes(log_file, monkeypatch):
     monkeypatch.setattr(config, "APP_ID", f"claude-on-discord-test-{uuid.uuid4()}")
     shown = []
     monkeypatch.setattr(app.windows, "message_box", shown.append)
+    monkeypatch.setattr(sys, "argv", ["app"])
     return shown
 
 
 def test_missing_webview2_is_explained(boxes, monkeypatch):
     monkeypatch.setattr(app.windows, "webview2_installed", lambda: False)
-    monkeypatch.setattr(application, "Application", lambda: pytest.fail("the app must not start"))
+    monkeypatch.setattr(application, "Application", lambda _: pytest.fail("the app must not start"))
     app.main()
     assert "WebView2" in boxes[0]
 
 
 def test_crash_is_logged_and_shown(boxes, log_file, monkeypatch):
-    def crash():
+    def crash(_):
         raise RuntimeError("boom")
     monkeypatch.setattr(app.windows, "webview2_installed", lambda: True)
     monkeypatch.setattr(application, "Application", crash)

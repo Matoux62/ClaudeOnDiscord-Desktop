@@ -24,6 +24,7 @@ DEFAULTS: dict[str, Any] = {
     "monthly_budget": 0.0,
     "close_to_tray": True,
     "autoconnect": True,
+    "autostart": True,
     "last_guild": "",
     "last_channel": "",
 }
@@ -104,6 +105,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "monthly_budget": _budget,
     "close_to_tray": _bool,
     "autoconnect": _bool,
+    "autostart": _bool,
     "last_guild": _id,
     "last_channel": _id,
 }

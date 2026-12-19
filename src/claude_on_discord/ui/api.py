@@ -15,6 +15,7 @@ from ..core.names import NameStore
 from ..core.prompts import PromptStore
 from ..core.settings import Settings
 from ..core.usage import UsageStore
+from ..system import windows
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +62,8 @@ class Api:
             "credentials": self._credentials.public(),
             "prompts": self._prompts.public(),
             "data_dir": str(config.DATA_DIR),
+            "installed": config.INSTALLED,
+            "autostart_blocked": windows.autostart_blocked(),
         }
 
     @endpoint
@@ -77,7 +80,10 @@ class Api:
 
     @endpoint
     def update_settings(self, changes: dict) -> dict:
-        return self._settings.update(changes)
+        settings = self._settings.update(changes)
+        if "autostart" in changes:
+            windows.set_autostart(settings["autostart"])
+        return settings
 
     @endpoint
     def paint_title_bar(self, background: str, text: str, dark: bool) -> None:

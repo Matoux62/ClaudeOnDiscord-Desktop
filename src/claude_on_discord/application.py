@@ -19,7 +19,7 @@ from .ui.api import Api
 
 
 class Application:
-    def __init__(self) -> None:
+    def __init__(self, background: bool = False) -> None:
         self.settings = Settings()
         self.credentials = CredentialStore()
         self.usage = UsageStore()
@@ -32,7 +32,7 @@ class Application:
         self._quitting = False
         self.window = webview.create_window(
             config.APP_NAME, str(config.WEB_DIR / "index.html"), js_api=api,
-            width=1240, height=800, min_size=(940, 620), text_select=True,
+            width=1240, height=800, min_size=(940, 620), hidden=background, text_select=True,
             background_color=config.THEMES[self.settings.get("theme")])
         self.window.events.closing += self._on_closing
         self.window.events.before_show += self._allow_windows_shutdown
@@ -40,6 +40,7 @@ class Application:
         hub.listen(self._on_event)
 
     def run(self) -> None:
+        windows.set_autostart(self.settings.get("autostart"))
         self.tray.start()
         if self.settings.get("autoconnect") and self.credentials.discord_token():
             self.bot.connect()

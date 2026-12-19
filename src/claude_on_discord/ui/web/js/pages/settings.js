@@ -1,5 +1,5 @@
 import { call, save, state } from "../api.js";
-import { ask, button, h, segmented, setting, toast, toggle } from "../dom.js";
+import { ask, button, h, notice, segmented, setting, toast, toggle } from "../dom.js";
 import { THEMES, applyTheme, contrast, cssColor } from "../theme.js";
 import { modelSelect } from "../widgets.js";
 
@@ -55,6 +55,9 @@ const flag = (key, label) => toggle(state.settings[key], (on) => save({ [key]: o
 function system() {
   return h("section", { class: "card list" },
     h("h2", {}, "Windows"),
+    setting("Start with Windows", state.installed ? "The app starts hidden, near the clock." : "Only works in the installed app.",
+      flag("autostart", "Start with Windows")),
+    state.autostart_blocked && notice("Windows blocks this startup. Turn the app back on in Task Manager, Startup apps tab."),
     setting("Connect the bot when the app starts", null, flag("autoconnect", "Connect the bot when the app starts")),
     setting("Keep the bot running when the window is closed", "To really quit, right-click the icon near the clock.",
       flag("close_to_tray", "Keep the bot running when the window is closed")));

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import logging
 from logging.handlers import RotatingFileHandler
 
@@ -21,6 +22,10 @@ def setup_logging() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(prog=config.APP_NAME)
+    parser.add_argument(windows.BACKGROUND_FLAG, action="store_true", help="start with the window hidden")
+    args = parser.parse_args()
+
     instance = windows.SingleInstance()
     if not instance.first:
         instance.signal("show")
@@ -32,7 +37,7 @@ def main() -> None:
         return
     try:
         from .application import Application
-        application = Application()
+        application = Application(args.background)
         instance.on_signal("show", application.show)
         application.run()
     except Exception:

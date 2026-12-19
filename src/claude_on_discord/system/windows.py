@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 import threading
 import winreg
 from collections.abc import Callable
@@ -12,6 +13,9 @@ _DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 _DWMWA_CAPTION_COLOR = 35
 _DWMWA_TEXT_COLOR = 36
 
+_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+BACKGROUND_FLAG = "--background"
 
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 _kernel32.CreateMutexW.restype = wintypes.HANDLE
@@ -76,3 +80,26 @@ def webview2_installed() -> bool:
 
 def message_box(text: str) -> None:
     ctypes.windll.user32.MessageBoxW(None, text, config.APP_NAME, 0x30)
+
+
+def set_autostart(enabled: bool) -> None:
+    if not config.INSTALLED:
+        return
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN) as key:
+        if enabled:
+            winreg.SetValueEx(key, config.APP_ID, 0, winreg.REG_SZ, f'"{sys.executable}" {BACKGROUND_FLAG}')
+        else:
+            try:
+                winreg.DeleteValue(key, config.APP_ID)
+            except FileNotFoundError:
+                pass
+
+
+def autostart_blocked() -> bool:
+    """Task Manager can disable the app: only the user can turn it back on there (an odd first byte means disabled)."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _APPROVED) as key:
+            value, _ = winreg.QueryValueEx(key, config.APP_ID)
+    except OSError:
+        return False
+    return bool(value) and value[0] % 2 == 1
