@@ -7,6 +7,8 @@
   --text: #eceef7;
   --muted: #a0a6be;
   --accent: #8b97ff;
+  --ok: #5fd39a;
+  --bad: #ff8080;
 }
 
 * { box-sizing: border-box; }
@@ -25,6 +27,7 @@ h1, h2, p { margin: 0; }
 h1 { font: 600 24px/1.25 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
 h2 { font-size: 15px; font-weight: 600; }
 .muted { color: var(--muted); }
+.small { font-size: 12.5px; }
 .icon { width: 18px; height: 18px; flex: none; }
 
 :focus { outline: none; }
@@ -43,6 +46,25 @@ h2 { font-size: 15px; font-weight: 600; }
 .page-head { display: flex; align-items: center; gap: 16px; min-height: 36px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
 .card > h2 { margin-bottom: 4px; }
+.list > * { padding: 14px 0; border-top: 1px solid var(--line); }
+.list > *:first-child { border-top: 0; padding-top: 0; }
+.list > *:last-child { padding-bottom: 0; }
+
+input[type="text"] {
+  width: 100%; min-height: 36px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--text); font: inherit; user-select: text;
+}
+input:focus-visible { outline-offset: -1px; }
+
+.setting { display: flex; align-items: center; gap: 24px; }
+.setting > :first-child { flex: 1; min-width: 0; }
+.setting .title { font-weight: 500; }
+.setting .control { flex: none; width: 260px; }
+
+#toasts { position: fixed; right: 20px; bottom: 20px; z-index: 10; display: grid; gap: 8px; width: min(380px, 80vw); }
+.toast { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; }
+.toast.ok .icon { color: var(--ok); }
+.toast.bad .icon { color: var(--bad); }
 
 .welcome { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; }
 .welcome img { margin-bottom: 10px; }

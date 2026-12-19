@@ -1,3 +1,4 @@
+import { ready, refresh } from "./api.js";
 import { h, icon } from "./dom.js";
 import * as home from "./pages/home.js";
 import * as settings from "./pages/settings.js";
@@ -25,4 +26,6 @@ sidebar.append(
   ...Object.entries(PAGES).map(([name, [label, iconName]]) =>
     h("button", { class: "nav", type: "button", "data-page": name, onclick: () => go(name) }, icon(iconName), label)),
 );
+await ready;
+await refresh();
 go("home");

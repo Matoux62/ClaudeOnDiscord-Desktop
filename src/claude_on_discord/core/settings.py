@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from .. import config
+from . import jsonfile
+
+DEFAULTS: dict[str, Any] = {
+    "bot_name": "Claude",
+}
+
+
+def _bot_name(v: Any) -> str:
+    v = " ".join(str(v).split())
+    if not 1 <= len(v) <= 32:
+        raise ValueError("The bot name must be 1 to 32 characters long.")
+    return v
+
+
+_VALIDATORS: dict[str, Callable[[Any], Any]] = {
+    "bot_name": _bot_name,
+}
+
+
+class Settings:
+    def __init__(self, path: Path = config.SETTINGS_FILE) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        self._values = dict(DEFAULTS)
+        for key, value in jsonfile.read(path).items():
+            try:
+                self._values[key] = _VALIDATORS[key](value)
+            except (KeyError, TypeError, ValueError):
+                continue
+
+    def get(self, key: str) -> Any:
+        with self._lock:
+            return self._values[key]
+
+    def all(self) -> dict[str, Any]:
+        with self._lock:
+            return dict(self._values)
+
+    def update(self, changes: dict[str, Any]) -> dict[str, Any]:
+        clean = {}
+        for key, value in changes.items():
+            if key not in _VALIDATORS:
+                raise ValueError(f"Unknown setting: {key}")
+            clean[key] = _VALIDATORS[key](value)
+        with self._lock:
+            values = {**self._values, **clean}
+            jsonfile.write(self._path, values)
+            self._values = values
+            return dict(values)

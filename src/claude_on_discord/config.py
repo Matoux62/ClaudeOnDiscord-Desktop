@@ -1,9 +1,25 @@
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 APP_NAME = "Claude on Discord"
+FROZEN = bool(getattr(sys, "frozen", False))
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "ui" / "web"
 ICON_FILE = WEB_DIR / "app.ico"
+
+
+def _data_dir() -> Path:
+    override = os.environ.get("CLAUDE_ON_DISCORD_DATA")
+    if override:
+        return Path(override)
+    if FROZEN:
+        return Path(os.environ.get("APPDATA") or Path.home()) / "ClaudeOnDiscord"
+    return PACKAGE_DIR.parents[1] / "data"
+
+
+DATA_DIR = _data_dir()
+SETTINGS_FILE = DATA_DIR / "settings.json"
