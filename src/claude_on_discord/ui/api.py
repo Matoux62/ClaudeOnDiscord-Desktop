@@ -54,7 +54,7 @@ class Api:
     @endpoint
     def snapshot(self) -> dict:
         return {
-            "seq": self._hub.seq,
+            **self._hub.snapshot(),
             **self._bot.state(),
             "settings": self._settings.all(),
             "models": config.CLAUDE_MODELS,

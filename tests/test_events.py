@@ -17,3 +17,11 @@ def test_poll_asks_for_a_reset_when_events_were_missed():
     assert hub.poll(3)["reset"] is False
     assert hub.poll(2)["reset"] is True
     assert hub.poll(99)["reset"] is True
+
+
+def test_snapshot_keeps_the_logs():
+    hub = EventHub()
+    hub.log("info", "one")
+    hub.emit("status")
+    snapshot = hub.snapshot()
+    assert snapshot["seq"] == 2 and [line["text"] for line in snapshot["logs"]] == ["one"]

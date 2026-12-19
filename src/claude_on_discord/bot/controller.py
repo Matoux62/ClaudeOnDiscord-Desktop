@@ -120,24 +120,34 @@ class BotController:
             try:
                 await self._run_client(token, content, members)
             except discord.LoginFailure:
-                self._set_status("error", "Discord rejected the token. Replace it in the Keys page.", bot=None)
+                self._fail("Discord rejected the token. Replace it in the Keys page.")
                 return
             except discord.PrivilegedIntentsRequired:
                 if members:
                     members = False
+                    self.hub.log("warn", "Turn on Server Members Intent and Message Content Intent in the Discord "
+                                         "Developer Portal (Bot tab), then reconnect the bot.")
                 elif content:
                     content = False
                 else:
-                    self._set_status("error", "Discord refused the connection (intents).", bot=None)
+                    self._fail("Discord refused the connection (intents).")
                     return
                 continue
             except (OSError, aiohttp.ClientError) as exc:
-                log.warning("Discord is unreachable: %s", exc)
-            except Exception:
+                reason = str(exc) or type(exc).__name__
+            except Exception as exc:
                 log.exception("Bot session failed")
+                reason = str(exc) or type(exc).__name__
+            else:
+                reason = "connection closed"
             wait, self._retry_in = self._retry_in, min(self._retry_in * 2, _RETRY_MAX)
             self._set_status("retrying", f"Offline, retrying in {wait:.0f} s")
+            self.hub.log("warn", f"Discord is unreachable ({reason}). Retrying in {wait:.0f} s.")
             await asyncio.sleep(wait)
+
+    def _fail(self, text: str) -> None:
+        self._set_status("error", text, bot=None)
+        self.hub.log("error", text)
 
     async def _run_client(self, token: str, content: bool, members: bool) -> None:
         intents = discord.Intents.none()
@@ -160,10 +170,13 @@ class BotController:
         def online() -> None:
             me = client.user
             self._retry_in = _RETRY_MIN
+            came_online = self._status["state"] != "online"
             self._set_status("online", "Online", bot={
                 "id": str(me.id), "name": me.display_name, "avatar": me.display_avatar.with_size(128).url,
                 "content_intent": client.intents.message_content})
             self.hub.emit("guilds", guilds=self._guilds())
+            if came_online:
+                self.hub.log("info", f"{me.display_name} is online.")
 
         async def guilds_changed(*_: Any) -> None:
             self.hub.emit("guilds", guilds=self._guilds())
@@ -269,6 +282,7 @@ class BotController:
             if reply_to:
                 reference = channel.get_partial_message(int(reply_to)).to_reference(fail_if_not_exists=False)
             await channel.send(text, reference=reference, allowed_mentions=mentions)
+            self.hub.log("bot", f"#{channel.name}, written by you: {text}")
         self._discord(run())
 
     def delete_message(self, channel_id: str, message_id: str) -> None:

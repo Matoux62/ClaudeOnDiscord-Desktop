@@ -15,16 +15,18 @@ class EventHub:
         self._lock = threading.Lock()
         self._events: deque[dict] = deque(maxlen=size)
         self._seq = 0
+        self._logs: deque[dict] = deque(maxlen=400)
 
-    @property
-    def seq(self) -> int:
+    def snapshot(self) -> dict:
         with self._lock:
-            return self._seq
+            return {"seq": self._seq, "logs": list(self._logs)}
 
     def emit(self, kind: str, **data: Any) -> None:
         with self._lock:
             self._seq += 1
             self._events.append({"seq": self._seq, "kind": kind, "data": data})
+            if kind == "log":
+                self._logs.append(data)
 
     def log(self, level: str, text: str) -> None:
         log.log(_LEVELS.get(level, logging.INFO), text)

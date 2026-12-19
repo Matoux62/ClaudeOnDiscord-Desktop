@@ -1,6 +1,7 @@
 import { call, ready, refresh, state } from "./api.js";
 import { button, h, icon, toast } from "./dom.js";
 import { applyTheme } from "./theme.js";
+import * as activity from "./pages/activity.js";
 import * as channels from "./pages/channels.js";
 import * as home from "./pages/home.js";
 import * as keys from "./pages/keys.js";
@@ -13,6 +14,7 @@ const PAGES = {
   channels: ["Channels", "chat", channels],
   prompts: ["Prompts", "prompt", prompts],
   usage: ["Usage", "chart", usage],
+  activity: ["Activity", "activity", activity],
   keys: ["Keys", "key", keys],
   settings: ["Settings", "settings", settings],
 };
@@ -77,17 +79,18 @@ async function poll() {
       if (kind === "status") {
         state.status = data;
         drawBot();
-        if (data.state === "error") toast(data.text, "bad");
       } else if (kind === "guilds") {
         state.guilds = data.guilds;
+      } else if (kind === "log") {
+        state.logs = [...state.logs.slice(-399), data];
+        if (data.level === "error") toast(data.text, "bad");
       } else if (kind === "intercept") {
-        state.intercepts = [...state.intercepts, data];
+        state.intercepts = [...state.intercepts.filter((i) => i.id !== data.id), data];
         drawBadge();
       } else if (kind === "intercept_done") {
         state.intercepts = state.intercepts.filter((i) => i.id !== data.id);
         drawBadge();
       }
-      if (kind === "log" && ["warn", "error"].includes(data.level)) toast(data.text, "bad");
       mounted?.on?.(kind, data);
     }
   } catch (e) {

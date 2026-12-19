@@ -1,5 +1,5 @@
 import { call } from "./api.js";
-import { button, h } from "./dom.js";
+import { button, fmt, h, icon } from "./dom.js";
 
 function interceptCard(item) {
   const area = h("textarea", {
@@ -29,3 +29,8 @@ export function syncIntercepts(container, items) {
   for (const item of items) if (!present.has(String(item.id))) container.append(interceptCard(item));
   container.hidden = !items.length;
 }
+
+const LOG_ICONS = { info: "info", bot: "bot", warn: "warn", error: "warn" };
+
+export const logLine = (entry) => h("div", { class: `log-line ${entry.level}` },
+  h("time", {}, fmt.time(entry.ts)), icon(LOG_ICONS[entry.level]), h("span", {}, entry.text));
