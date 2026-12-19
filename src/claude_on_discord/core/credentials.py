@@ -40,9 +40,9 @@ class CredentialStore:
     def _save(self) -> None:
         jsonfile.write(self._path, {"discord_hint": self._discord_hint, "keys": self._keys, "active": self._active})
 
-    def _read(self, name: str) -> str:
+    def _read(self, name: str, service: str = "") -> str:
         try:
-            return self._keyring.get_password(self._service, name) or ""
+            return self._keyring.get_password(service or self._service, name) or ""
         except KeyringError:
             return ""
 
@@ -86,6 +86,9 @@ class CredentialStore:
                 return key
         raise CredentialError("This key no longer exists.")
 
+    def _has_key(self, secret: str) -> bool:
+        return any(self.key_secret(k["id"]) == secret for k in self._keys)
+
     def add_key(self, label: str, secret: str) -> str:
         secret = secret.strip()
         if not secret.startswith("sk-ant-") or len(secret) < 30 or any(c.isspace() for c in secret):
@@ -93,7 +96,7 @@ class CredentialStore:
         if secret.startswith("sk-ant-admin"):
             raise CredentialError("This is an admin key. Create a standard API key instead.")
         with self._lock:
-            if any(self.key_secret(k["id"]) == secret for k in self._keys):
+            if self._has_key(secret):
                 raise CredentialError("This key is already saved.")
             key_id = uuid.uuid4().hex[:12]
             self._write(f"claude:{key_id}", secret)
@@ -129,6 +132,19 @@ class CredentialStore:
         with self._lock:
             return (self._active, self.key_secret(self._active)) if self._active else ("", "")
 
+    def _legacy(self) -> tuple[str, str]:
+        token = self._read("discord_token", config.LEGACY_KEYRING_SERVICE)
+        key = self._read("anthropic_api_key", config.LEGACY_KEYRING_SERVICE).strip()
+        return "" if self._discord_hint else token, "" if self._has_key(key) else key
+
+    def import_legacy(self) -> None:
+        with self._lock:
+            token, key = self._legacy()
+            if token:
+                self.set_discord_token(token)
+            if key:
+                self.add_key("From the old version", key)
+
     def purge(self) -> None:
         with self._lock:
             for key in self._keys:
@@ -139,4 +155,5 @@ class CredentialStore:
 
     def public(self) -> dict:
         with self._lock:
-            return {"discord": self._discord_hint, "keys": [dict(k) for k in self._keys], "active": self._active}
+            return {"discord": self._discord_hint, "keys": [dict(k) for k in self._keys], "active": self._active,
+                    "legacy": any(self._legacy())}

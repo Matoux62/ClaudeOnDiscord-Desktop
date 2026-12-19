@@ -6,6 +6,7 @@ import zlib
 from pathlib import Path
 
 APP_NAME = "Claude on Discord"
+LEGACY_KEYRING_SERVICE = "ClaudeOnDiscord"
 FROZEN = bool(getattr(sys, "frozen", False))
 
 PACKAGE_DIR = Path(__file__).resolve().parent

@@ -11,8 +11,16 @@ export function mount(root) {
   }
 
   function draw() {
-    const { discord, keys, active } = state.credentials;
-    body.replaceChildren(
+    const { discord, keys, active, legacy } = state.credentials;
+    body.replaceChildren(...[
+      legacy && h("section", { class: "card row" },
+        h("div", { class: "grow" },
+          h("h2", {}, "The old version is on this computer"),
+          h("p", { class: "muted small" }, "Its Discord token and Claude API key can be copied here.")),
+        button("Import", async () => {
+          update(await call("import_credentials"));
+          toast("Credentials imported.");
+        }, { kind: "primary" })),
       h("section", { class: "card row" },
         h("div", { class: "grow" },
           h("h2", {}, "Discord bot"),
@@ -33,7 +41,8 @@ export function mount(root) {
           ? h("div", { class: "list" }, keys.map((k) => keyRow(k, k.id === active)))
           : h("p", { class: "empty" }, "No key yet. Create one in the Claude Console, then paste it here.")),
       h("p", { class: "muted small" },
-        "Secrets are kept in Windows Credential Manager. They are never written to a file or shown in full."));
+        "Secrets are kept in Windows Credential Manager. They are never written to a file or shown in full."),
+    ].filter(Boolean));
   }
 
   const keyRow = (k, active) => h("div", { class: "row" },

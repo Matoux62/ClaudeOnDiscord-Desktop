@@ -76,3 +76,15 @@ def test_purge_only_removes_our_secrets(credentials, keyring):
     credentials.purge()
     assert keyring.data == {("OtherApp", "token"): "kept"}
     assert credentials.public()["keys"] == []
+
+
+def test_import_from_the_old_version(credentials, keyring):
+    assert credentials.public()["legacy"] is False
+    keyring.data["ClaudeOnDiscord", "discord_token"] = TOKEN
+    keyring.data["ClaudeOnDiscord", "anthropic_api_key"] = KEY_A
+    assert credentials.public()["legacy"] is True
+    credentials.import_legacy()
+    credentials.import_legacy()
+    assert credentials.discord_token() == TOKEN and credentials.active_key()[1] == KEY_A
+    assert len(credentials.public()["keys"]) == 1 and credentials.public()["legacy"] is False
+    assert keyring.data["ClaudeOnDiscord", "discord_token"] == TOKEN

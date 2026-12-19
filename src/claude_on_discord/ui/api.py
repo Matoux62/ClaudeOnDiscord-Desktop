@@ -204,3 +204,8 @@ class Api:
     @endpoint
     def open_data_folder(self) -> None:
         webbrowser.open(config.DATA_DIR.as_uri())
+
+    @endpoint
+    def import_credentials(self) -> dict:
+        self._credentials.import_legacy()
+        return self._credentials.public()
