@@ -41,3 +41,4 @@ def _data_dir() -> Path:
 DATA_DIR = _data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 KEYS_FILE = DATA_DIR / "keys.json"
+NAMES_FILE = DATA_DIR / "names.json"

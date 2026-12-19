@@ -3,6 +3,7 @@ from keyring.errors import PasswordDeleteError
 
 from claude_on_discord.core.credentials import CredentialStore
 from claude_on_discord.core.events import EventHub
+from claude_on_discord.core.names import NameStore
 from claude_on_discord.core.settings import Settings
 
 TOKEN = "M" * 26 + "." + "G" * 6 + "." + "Z" * 34 + "last"
@@ -44,3 +45,8 @@ def settings(tmp_path):
 @pytest.fixture
 def hub():
     return EventHub()
+
+
+@pytest.fixture
+def names(tmp_path):
+    return NameStore(tmp_path / "names.json")

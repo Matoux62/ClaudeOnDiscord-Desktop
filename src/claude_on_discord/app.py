@@ -9,6 +9,7 @@ from .bot.brain import ClaudeBrain
 from .bot.controller import BotController
 from .core.credentials import CredentialStore
 from .core.events import EventHub
+from .core.names import NameStore
 from .core.settings import Settings
 from .system import windows
 from .ui.api import Api
@@ -19,13 +20,14 @@ def main() -> None:
     mimetypes.add_type("text/javascript", ".js")
     settings = Settings()
     credentials = CredentialStore()
+    names = NameStore()
     hub = EventHub()
-    bot = BotController(settings, credentials, ClaudeBrain(settings, credentials), hub)
+    bot = BotController(settings, credentials, names, ClaudeBrain(settings, credentials), hub)
 
     def paint_title_bar(background: str, text: str, dark: bool) -> None:
         windows.paint_title_bar(window.native.Handle.ToInt64(), background, text, dark)
 
-    api = Api(settings, credentials, hub, bot, paint_title_bar)
+    api = Api(settings, credentials, names, hub, bot, paint_title_bar)
     window = webview.create_window(
         config.APP_NAME, str(config.WEB_DIR / "index.html"), js_api=api,
         width=1240, height=800, min_size=(940, 620), background_color=config.THEMES[settings.get("theme")],

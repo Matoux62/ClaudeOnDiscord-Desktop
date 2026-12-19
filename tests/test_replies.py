@@ -47,10 +47,10 @@ class Typing:
 
 
 @pytest.fixture
-def world(settings, credentials, hub, monkeypatch):
+def world(settings, credentials, names, hub, monkeypatch):
     monkeypatch.setattr(module, "_AUTO_PAUSE", 0.0)
     brain = FakeBrain()
-    bot = BotController(settings, credentials, brain, hub)
+    bot = BotController(settings, credentials, names, brain, hub)
     guild = MagicMock()
     guild.id, guild.owner_id = 10, 999
     channel = MagicMock(spec=discord.TextChannel)
@@ -177,3 +177,13 @@ def test_history_limit_and_older_own_messages(world):
     (ctx,) = w.brain.contexts
     assert "three" in ctx.transcript and "four" in ctx.transcript and "old" not in ctx.transcript
     assert ctx.own_older == ["my old joke"]
+
+
+def test_nickname_is_given_to_claude(world):
+    w = world
+    w.bot.names.set(2, "The Boss")
+    w.message("yo", mention=True)
+    w.bot.react("11")
+    wait_until(lambda: sent(w))
+    (ctx,) = w.brain.contexts
+    assert ctx.mention_author == "The Boss" and "The Boss: yo" in ctx.transcript

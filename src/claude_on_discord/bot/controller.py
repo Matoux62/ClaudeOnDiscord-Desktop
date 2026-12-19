@@ -12,6 +12,7 @@ import discord
 
 from ..core.credentials import CredentialStore
 from ..core.events import EventHub
+from ..core.names import NameStore
 from ..core.settings import Settings
 from .brain import BrainError, ClaudeBrain, Context, check_key
 from .text import contains_name, message_view, now_sentence, readable, transcript_line
@@ -30,10 +31,11 @@ class BotError(RuntimeError):
 
 
 class BotController:
-    def __init__(self, settings: Settings, credentials: CredentialStore, brain: ClaudeBrain,
-                 hub: EventHub) -> None:
+    def __init__(self, settings: Settings, credentials: CredentialStore, names: NameStore,
+                 brain: ClaudeBrain, hub: EventHub) -> None:
         self.settings = settings
         self.credentials = credentials
+        self.names = names
         self.brain = brain
         self.hub = hub
         self.client: discord.Client | None = None
@@ -206,7 +208,7 @@ class BotController:
     def _name_of(self, user: discord.abc.User) -> str:
         if self.client and self.client.user and user.id == self.client.user.id:
             return self.settings.get("bot_name")
-        return user.display_name
+        return self.names.get(user.id, user.display_name)
 
     def _view(self, message: discord.Message) -> dict:
         return message_view(message, self.client.user.id, self._name_of)

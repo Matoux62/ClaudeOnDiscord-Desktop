@@ -10,6 +10,7 @@ from ..bot.brain import BrainError
 from ..bot.controller import BotController, BotError
 from ..core.credentials import CredentialError, CredentialStore
 from ..core.events import EventHub
+from ..core.names import NameStore
 from ..core.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -34,10 +35,11 @@ def endpoint(method: Callable) -> Callable:
 
 
 class Api:
-    def __init__(self, settings: Settings, credentials: CredentialStore, hub: EventHub, bot: BotController,
-                 paint_title_bar: Callable[[str, str, bool], None]) -> None:
+    def __init__(self, settings: Settings, credentials: CredentialStore, names: NameStore,
+                 hub: EventHub, bot: BotController, paint_title_bar: Callable[[str, str, bool], None]) -> None:
         self._settings = settings
         self._credentials = credentials
+        self._names = names
         self._hub = hub
         self._bot = bot
         self._paint_title_bar = paint_title_bar
@@ -136,3 +138,7 @@ class Api:
     @endpoint
     def react(self, channel_id: str) -> None:
         self._bot.react(channel_id)
+
+    @endpoint
+    def set_name(self, user_id: str, name: str) -> None:
+        self._names.set(int(user_id), name)

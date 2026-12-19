@@ -96,6 +96,7 @@ def message_view(m: discord.Message, me_id: int, name_of: NameOf) -> dict:
         "author": {
             "id": str(m.author.id),
             "name": name_of(m.author),
+            "discord_name": m.author.display_name,
             "avatar": m.author.display_avatar.with_size(64).url,
             "me": m.author.id == me_id,
             "bot": m.author.bot,

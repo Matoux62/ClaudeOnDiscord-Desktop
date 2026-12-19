@@ -153,7 +153,8 @@ export function mount(root) {
       first && h("img", { class: "avatar", src: a.avatar, alt: "", loading: "lazy" }),
       h("div", { class: "body" },
         m.reply && h("div", { class: "reply-ref ellipsis" }, `↪ ${m.reply.author}: ${m.reply.text}`),
-        first && h("div", {}, h("span", { class: "author" }, a.name), h("time", {}, fmt.dateTime(m.ts))),
+        first && h("div", {}, a.me ? h("span", { class: "author" }, a.name)
+          : h("button", { class: "author", type: "button", title: "Choose what Claude calls them", onclick: () => rename(a) }, a.name), h("time", {}, fmt.dateTime(m.ts))),
         m.text && h("div", { class: "text" }, linkify(m.text), m.edited && h("span", { class: "muted small" }, " (edited)")),
         m.attachments.map((f) => h("a", { href: f.url, target: "_blank", rel: "noreferrer" },
           f.image ? h("img", { class: "attachment", src: f.url, alt: f.name, loading: "lazy" }) : f.name)),
@@ -163,6 +164,28 @@ export function mount(root) {
       channel()?.writable && h("div", { class: "tools" },
         button("", () => setReply(m), { icon: "reply", kind: "quiet", title: "Reply" }),
         a.me && button("", () => remove(m), { icon: "trash", kind: "quiet danger", title: "Delete" })));
+  }
+
+  async function rename(author) {
+    const answer = await ask({
+      title: `What should Claude call ${author.discord_name}?`,
+      text: "Leave empty to use their Discord name.",
+      fields: [{
+        name: "name", label: "Name", value: author.name === author.discord_name ? "" : author.name,
+        placeholder: author.discord_name, maxlength: 40,
+      }],
+      confirm: "Save",
+    });
+    if (!answer) return;
+    try {
+      await call("set_name", author.id, answer.name);
+    } catch (e) {
+      toast(e.message, "bad");
+      return;
+    }
+    const name = answer.name.trim() || author.discord_name;
+    for (const m of messages) if (m.author.id === author.id) m.author.name = name;
+    drawMessages();
   }
 
   async function remove(m) {

@@ -23,8 +23,8 @@ def states(bot):
 
 
 @pytest.fixture
-def bot(settings, credentials, hub):
-    controller = BotController(settings, credentials, None, hub)
+def bot(settings, credentials, names, hub):
+    controller = BotController(settings, credentials, names, None, hub)
     controller.tokens = []
     controller.failures = []
 

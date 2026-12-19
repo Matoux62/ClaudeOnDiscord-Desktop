@@ -134,7 +134,9 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .message:hover { background: var(--panel); }
 .message .body { grid-column: 2; overflow-wrap: anywhere; }
 .message .text { white-space: pre-wrap; }
-.message .author { font-weight: 600; }
+.message .author { border: 0; padding: 0; background: none; color: var(--text); font: inherit; font-weight: 600; }
+button.author { cursor: pointer; }
+button.author:hover { text-decoration: underline; }
 .message.me .author { color: var(--accent); }
 .message time { font-size: 12px; color: var(--muted); margin-left: 8px; }
 .message .reply-ref { font-size: 12.5px; color: var(--muted); }
