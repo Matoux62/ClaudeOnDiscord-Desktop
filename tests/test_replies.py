@@ -187,3 +187,31 @@ def test_nickname_is_given_to_claude(world):
     wait_until(lambda: sent(w))
     (ctx,) = w.brain.contexts
     assert ctx.mention_author == "The Boss" and "The Boss: yo" in ctx.transcript
+
+
+def test_reply_waits_for_review(world, monkeypatch):
+    w = world
+    monkeypatch.setattr(module, "_TYPING_AFTER_REVIEW", 0.0)
+    w.settings.update({"intercept_replies": True})
+    w.message("yo", mention=True)
+    w.bot.react("11")
+    wait_until(lambda: w.bot.state()["intercepts"])
+    (item,) = w.bot.state()["intercepts"]
+    assert item["text"] == "hi" and item["quote"] == "yo" and sent(w) == []
+    with pytest.raises(BotError, match="empty"):
+        w.bot.resolve_intercept(item["id"], " ")
+    w.bot.resolve_intercept(item["id"], "edited")
+    wait_until(lambda: sent(w) == ["edited"])
+    with pytest.raises(BotError, match="no longer"):
+        w.bot.resolve_intercept(item["id"], "again")
+
+
+def test_reviewed_reply_can_be_canceled(world):
+    w = world
+    w.settings.update({"intercept_replies": True})
+    w.message("yo")
+    w.bot.react("11")
+    wait_until(lambda: w.bot.state()["intercepts"])
+    w.bot.resolve_intercept(w.bot.state()["intercepts"][0]["id"], None)
+    wait_until(lambda: logs(w))
+    assert "canceled" in logs(w)[0] and sent(w) == [] and w.bot.state()["intercepts"] == []

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import logging
 import threading
 from datetime import datetime
@@ -24,6 +25,7 @@ _RETRY_MIN, _RETRY_MAX = 5.0, 60.0
 _OWN_LOOKBACK = 60
 _OWN_OLDER_MAX = 8
 _AUTO_PAUSE = 3.0
+_TYPING_AFTER_REVIEW = 2.0
 
 
 class BotError(RuntimeError):
@@ -47,6 +49,8 @@ class BotController:
         self._tasks: set[asyncio.Task] = set()
         self._auto_pending: dict[int, discord.Message] = {}
         self._auto_channels: set[int] = set()
+        self._intercepts: dict[int, tuple[dict, asyncio.Future]] = {}
+        self._intercept_ids = itertools.count(1)
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run_loop, name="bot", daemon=True).start()
 
@@ -84,7 +88,8 @@ class BotController:
         return self._session is not None and not self._session.done()
 
     def state(self) -> dict:
-        return {"status": dict(self._status), "guilds": self._guilds()}
+        return {"status": dict(self._status), "guilds": self._guilds(),
+                "intercepts": [dict(data) for data, _ in list(self._intercepts.values())]}
 
     async def _connect(self) -> None:
         if not self.running:
@@ -358,14 +363,56 @@ class BotController:
             last_is_mine=target is None and not since_me,
             own_older=own_older[-_OWN_OLDER_MAX:],
         )
-        async with channel.typing():
+        # Discord would keep showing the typing indicator during the review, so it only appears afterwards.
+        review = self.settings.get("intercept_replies")
+        async with contextlib.nullcontext() if review else channel.typing():
             text = await self.brain.reply(context)
         if not text:
             self.hub.log("warn", f"#{channel.name}: Claude had nothing to say.")
             return
+        if review:
+            text = await self._intercept(channel, target, text)
+            if text is None:
+                self.hub.log("info", f"#{channel.name}: reply canceled, nothing was sent.")
+                return
+            async with channel.typing():
+                await asyncio.sleep(_TYPING_AFTER_REVIEW)
         reference = target.to_reference(fail_if_not_exists=False) if target else None
         await channel.send(text, reference=reference, mention_author=False)
         self.hub.log("bot", f"#{channel.name}: {text}")
+
+    async def _intercept(self, channel: discord.TextChannel, target: discord.Message | None,
+                         text: str) -> str | None:
+        iid = next(self._intercept_ids)
+        now = datetime.now().astimezone()
+        data = {
+            "id": iid, "channel": str(channel.id), "channel_name": channel.name, "text": text,
+            "author": self._name_of(target.author) if target else "",
+            "quote": readable(target, self._name_of, now)[:300] if target else "",
+        }
+        future = asyncio.get_running_loop().create_future()
+        self._intercepts[iid] = (data, future)
+        self.hub.emit("intercept", **data)
+        try:
+            return await future
+        finally:
+            del self._intercepts[iid]
+            self.hub.emit("intercept_done", id=iid)
+
+    def resolve_intercept(self, intercept_id: int, text: str | None) -> None:
+        if text is not None:
+            text = text.strip()
+            if not text:
+                raise BotError("The message is empty.")
+            if len(text) > 2000:
+                raise BotError("Discord limits messages to 2000 characters.")
+
+        async def run() -> None:
+            entry = self._intercepts.get(intercept_id)
+            if entry is None or entry[1].done():
+                raise BotError("This reply is no longer waiting.")
+            entry[1].set_result(text)
+        self._call(run())
 
     def check_key(self, secret: str) -> None:
         self._call(check_key(secret), timeout=45.0)

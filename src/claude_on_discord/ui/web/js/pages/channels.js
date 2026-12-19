@@ -1,5 +1,6 @@
 import { call, save, state } from "../api.js";
 import { ask, button, fmt, h, icon, linkify, notice, toast, toggle } from "../dom.js";
+import { syncIntercepts } from "../widgets.js";
 
 const GROUP_SECONDS = 420;
 
@@ -66,6 +67,8 @@ export function mount(root) {
   });
   const sendButton = button("", send, { icon: "send", kind: "primary", title: "Send (Enter)" });
 
+  const pending = h("div", { class: "stack" });
+  const drawPending = () => syncIntercepts(pending, state.intercepts.filter((i) => i.channel === channelId));
   const replyBar = h("div", { class: "row small muted" });
 
   function setReply(message) {
@@ -107,8 +110,10 @@ export function mount(root) {
       h("div", { class: "composer" },
         !state.status.bot?.content_intent && notice(
         "Discord hides message text from the bot. Turn on Message Content Intent in the Developer Portal (Bot tab), then reconnect the bot."),
+        pending,
         replyBar,
         h("div", { class: "box" }, input, sendButton)));
+    drawPending();
     input.placeholder = c.writable ? `Write in #${c.name} as ${state.status.bot?.name}` : "The bot is not allowed to write here.";
     input.value = "";
     setReply(null);
@@ -214,6 +219,8 @@ export function mount(root) {
         }
       } else if (kind === "status" && !channelId) {
         drawEmpty();
+      } else if (kind.startsWith("intercept")) {
+        drawPending();
       } else if (kind === "message" && data.message.channel === channelId) {
         if (messages.some((m) => m.id === data.message.id)) return;
         messages = [...messages.slice(-199), data.message];

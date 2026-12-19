@@ -17,6 +17,7 @@ const POLL_MS = 400;
 const sidebar = document.getElementById("sidebar");
 const root = document.getElementById("page");
 const botCard = h("div", { class: "bot-card" });
+const badge = h("span", { class: "badge", title: "Replies to review" });
 let current = "home";
 let mounted = null;
 
@@ -30,6 +31,11 @@ function go(name) {
     if (item.dataset.page === name) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
+}
+
+function drawBadge() {
+  badge.hidden = !state.intercepts.length;
+  badge.textContent = String(state.intercepts.length);
 }
 
 function drawBot() {
@@ -58,6 +64,7 @@ async function poll() {
     if (reset) {
       await refresh();
       drawBot();
+      drawBadge();
       go(current);
     } else {
       state.seq = seq;
@@ -69,6 +76,12 @@ async function poll() {
         if (data.state === "error") toast(data.text, "bad");
       } else if (kind === "guilds") {
         state.guilds = data.guilds;
+      } else if (kind === "intercept") {
+        state.intercepts = [...state.intercepts, data];
+        drawBadge();
+      } else if (kind === "intercept_done") {
+        state.intercepts = state.intercepts.filter((i) => i.id !== data.id);
+        drawBadge();
       }
       if (kind === "log" && ["warn", "error"].includes(data.level)) toast(data.text, "bad");
       mounted?.on?.(kind, data);
@@ -86,7 +99,9 @@ drawBot();
 sidebar.append(
   botCard,
   ...Object.entries(PAGES).map(([name, [label, iconName]]) =>
-    h("button", { class: "nav", type: "button", "data-page": name, onclick: () => go(name) }, icon(iconName), label)),
+    h("button", { class: "nav", type: "button", "data-page": name, onclick: () => go(name) }, icon(iconName), label,
+      name === "home" && badge)),
 );
+drawBadge();
 go("home");
 poll();

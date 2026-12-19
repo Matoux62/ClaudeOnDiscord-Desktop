@@ -18,6 +18,7 @@ DEFAULTS: dict[str, Any] = {
     "reply_on_name": True,
     "effort": "medium",
     "history_limit": 15,
+    "intercept_replies": False,
     "last_guild": "",
     "last_channel": "",
 }
@@ -81,6 +82,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "reply_on_name": _bool,
     "effort": _effort,
     "history_limit": _history,
+    "intercept_replies": _bool,
     "last_guild": _id,
     "last_channel": _id,
 }

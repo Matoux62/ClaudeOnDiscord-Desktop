@@ -89,5 +89,7 @@ function bot() {
     setting("Thinking", "More thinking gives better replies, but slower and more expensive ones.",
       segmented([["low", "Low"], ["medium", "Medium"], ["high", "High"]], state.settings.effort,
         (v) => save({ effort: v }), "Thinking")),
-    setting("Messages read", "How many channel messages Claude reads before it replies.", [range, count]));
+    setting("Messages read", "How many channel messages Claude reads before it replies.", [range, count]),
+    setting("Review before sending", "Every reply waits for your approval, and you can edit it.",
+      toggle(state.settings.intercept_replies, (on) => save({ intercept_replies: on }), "Review before sending")));
 }

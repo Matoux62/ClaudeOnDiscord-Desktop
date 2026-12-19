@@ -149,6 +149,11 @@ button.author:hover { text-decoration: underline; }
 .composer .box:focus-within { border-color: var(--accent); }
 .composer .box textarea { border: 0; background: none; resize: none; min-height: 34px; max-height: 180px; padding: 6px 8px; }
 .composer .box textarea:focus-visible { outline: none; }
+.intercept { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); }
+.intercept textarea { min-height: 74px; }
+.quote { padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+.badge { min-width: 20px; margin-left: auto; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+.stack { display: grid; gap: 12px; }
 .notice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
 .notice .icon { color: var(--warn); margin-top: 1px; }
 

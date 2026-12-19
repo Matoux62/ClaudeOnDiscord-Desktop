@@ -142,3 +142,7 @@ class Api:
     @endpoint
     def set_name(self, user_id: str, name: str) -> None:
         self._names.set(int(user_id), name)
+
+    @endpoint
+    def resolve_intercept(self, intercept_id: int, text: str | None) -> None:
+        self._bot.resolve_intercept(int(intercept_id), text)
