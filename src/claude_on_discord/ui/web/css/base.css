@@ -111,6 +111,8 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .conversation > header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .conversation > header h1 { font-size: 17px; }
 .conversation > .empty { align-self: center; }
+.empty .btn { margin-top: 16px; }
+.invite { display: grid; margin-top: 12px; }
 .empty h2 { color: var(--text); }
 .messages { overflow-y: auto; padding: 16px 0; user-select: text; }
 .message { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 12px; padding: 3px 20px; position: relative; }

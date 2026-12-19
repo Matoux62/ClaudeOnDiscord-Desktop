@@ -249,5 +249,12 @@ class BotController:
             await message.delete()
         self._discord(run())
 
+    def invite_url(self) -> str:
+        bot = self._status["bot"]
+        if not bot:
+            raise BotError("Connect the bot first.")
+        permissions = discord.Permissions(view_channel=True, send_messages=True, read_message_history=True)
+        return discord.utils.oauth_url(int(bot["id"]), permissions=permissions, scopes=("bot",))
+
     def check_key(self, secret: str) -> None:
         self._call(brain.check_key(secret), timeout=45.0)

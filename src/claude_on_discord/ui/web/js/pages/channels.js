@@ -3,6 +3,8 @@ import { ask, button, fmt, h, icon, linkify, notice } from "../dom.js";
 
 const GROUP_SECONDS = 420;
 
+const invite = () => call("invite");
+
 export function mount(root) {
   let guildId = state.settings.last_guild;
   let channelId = "";
@@ -33,6 +35,7 @@ export function mount(root) {
         class: "channel", type: "button", "aria-current": c.id === channelId ? "true" : undefined, onclick: () => open(c.id),
       }, icon("hash"), h("span", { class: "grow ellipsis" }, c.name)));
     }
+    items.push(h("div", { class: "invite" }, button("Add to a server", invite, { kind: "quiet", icon: "plus" })));
     const scroll = side.scrollTop;
     side.replaceChildren(...items);
     side.scrollTop = scroll;
@@ -44,7 +47,8 @@ export function mount(root) {
       : state.guilds.length
         ? ["Choose a channel", "Its messages will show up here as they arrive."]
         : ["The bot is not on any server", "Invite it to a server to see its channels."];
-    main.replaceChildren(h("div"), h("div", { class: "empty" }, h("h2", {}, title), h("p", {}, text)));
+    main.replaceChildren(h("div"), h("div", { class: "empty" }, h("h2", {}, title), h("p", {}, text),
+      state.status.state === "online" && !state.guilds.length && button("Invite the bot", invite, { kind: "primary", icon: "external" })));
   }
 
   const list = h("div", { class: "messages", tabindex: "0", "aria-label": "Messages" });

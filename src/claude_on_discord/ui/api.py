@@ -126,3 +126,7 @@ class Api:
     @endpoint
     def delete_message(self, channel_id: str, message_id: str) -> None:
         self._bot.delete_message(channel_id, message_id)
+
+    @endpoint
+    def invite(self) -> None:
+        webbrowser.open(self._bot.invite_url())

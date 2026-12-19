@@ -146,3 +146,10 @@ def test_open_channel_requires_a_connection(bot):
 def test_send_checks_the_text(bot, text, message):
     with pytest.raises(BotError, match=message):
         bot.send("11", text)
+
+
+def test_invite_url(bot):
+    with pytest.raises(BotError, match="Connect"):
+        bot.invite_url()
+    bot._status["bot"] = {"id": "42"}
+    assert "client_id=42" in bot.invite_url() and "scope=bot" in bot.invite_url()
