@@ -14,7 +14,7 @@ from ..core.credentials import CredentialStore
 from ..core.events import EventHub
 from ..core.settings import Settings
 from .brain import BrainError, ClaudeBrain, Context, check_key
-from .text import message_view, now_sentence, transcript_line
+from .text import contains_name, message_view, now_sentence, transcript_line
 
 log = logging.getLogger(__name__)
 
@@ -288,7 +288,9 @@ class BotController:
         if me in message.mentions:
             return True
         ref = message.reference.resolved if message.reference else None
-        return isinstance(ref, discord.Message) and ref.author.id == me.id
+        if isinstance(ref, discord.Message) and ref.author.id == me.id:
+            return True
+        return self.settings.get("reply_on_name") and contains_name(message.content, self.settings.get("bot_name"))
 
     def _maybe_auto_reply(self, message: discord.Message) -> None:
         if (message.author.bot or message.is_system() or not isinstance(message.channel, discord.TextChannel)

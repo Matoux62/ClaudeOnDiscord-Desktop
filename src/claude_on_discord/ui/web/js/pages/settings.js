@@ -1,5 +1,5 @@
 import { save, state } from "../api.js";
-import { h, setting, toast } from "../dom.js";
+import { h, setting, toast, toggle } from "../dom.js";
 import { THEMES, applyTheme, contrast, cssColor } from "../theme.js";
 
 export function mount(root) {
@@ -62,5 +62,7 @@ function bot() {
   });
   return h("section", { class: "card list" },
     h("h2", {}, "Bot"),
-    setting("Bot name", "The name Claude goes by on your server.", name));
+    setting("Bot name", "The name Claude goes by on your server.", name),
+    setting("Reply when its name is written", "Even without an @mention, in the channels where it replies to mentions.",
+      toggle(state.settings.reply_on_name, (on) => save({ reply_on_name: on }), "Reply when its name is written")));
 }

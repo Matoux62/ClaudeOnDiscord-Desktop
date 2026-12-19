@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from claude_on_discord.bot.text import readable, transcript_line, when
+from claude_on_discord.bot.text import contains_name, readable, transcript_line, when
 
 NOW = datetime(2026, 12, 19, 21, 30).astimezone()
 
@@ -48,3 +48,18 @@ def test_transcript_line():
     image = NS(content_type="image/png")
     assert transcript_line(message("", user(4, "Bip", True), attachments=[image]), 1, name_of, NOW) == \
         "[21:30] Bip [bot]: [image]"
+
+
+@pytest.mark.parametrize(("text", "name", "expected"), [
+    ("Claude what do you think", "Claude", True),
+    ("hey CLAUDE!", "claude", True),
+    ("hi rene ?", "Ren\u00e9", True),
+    ("hi renee", "Ren\u00e9", False),
+    ("it is in the cloud", "Claude", False),
+    ("claudette is here", "Claude", False),
+    ("yo claude", "Claude the wise", True),
+    ("I like C++ a lot", "C++", True),
+    ("nothing", "", False),
+])
+def test_contains_name(text, name, expected):
+    assert contains_name(text, name) is expected

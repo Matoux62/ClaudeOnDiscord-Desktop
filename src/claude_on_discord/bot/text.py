@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable
 from datetime import datetime
 
@@ -24,6 +25,21 @@ def when(t: datetime, now: datetime) -> str:
     if 1 < days < 7:
         return f"{_DAYS[t.weekday()]} {t:%H:%M}"
     return f"{t:%Y-%m-%d %H:%M}"
+
+
+def _fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+
+
+def contains_name(text: str, name: str) -> bool:
+    words = _fold(name).split()
+    if not words:
+        return False
+    candidates = [" ".join(words)]
+    if len(words) > 1 and len(words[0]) >= 3:
+        candidates.append(words[0])
+    folded = _fold(text)
+    return any(re.search(rf"(?<!\w){re.escape(c)}(?!\w)", folded) for c in candidates)
 
 
 def readable(m: discord.Message, name_of: NameOf, now: datetime) -> str:

@@ -153,3 +153,13 @@ def test_only_the_latest_mention_is_kept_while_busy(world):
     w.brain.gate.set()
     wait_until(lambda: len(sent(w)) == 2)
     assert [c.mention_author for c in w.brain.contexts] == ["One", "Three"]
+
+
+def test_name_trigger_can_be_turned_off(world):
+    w = world
+    w.settings.update({"auto_channels": ["11"], "reply_on_name": False})
+    w.receive(w.message("Claude?"))
+    w.settings.update({"reply_on_name": True})
+    w.receive(w.message("claude, you there?", name="Lea", uid=3))
+    wait_until(lambda: sent(w))
+    assert [c.mention_author for c in w.brain.contexts] == ["Lea"]

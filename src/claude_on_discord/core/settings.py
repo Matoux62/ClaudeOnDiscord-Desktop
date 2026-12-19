@@ -14,9 +14,16 @@ DEFAULTS: dict[str, Any] = {
     "accent": "",
     "bot_name": "Claude",
     "auto_channels": [],
+    "reply_on_name": True,
     "last_guild": "",
     "last_channel": "",
 }
+
+
+def _bool(v: Any) -> bool:
+    if not isinstance(v, bool):
+        raise ValueError("This setting is either on or off.")
+    return v
 
 
 def _theme(v: Any) -> str:
@@ -51,6 +58,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "accent": _accent,
     "bot_name": _bot_name,
     "auto_channels": _ids,
+    "reply_on_name": _bool,
     "last_guild": _id,
     "last_channel": _id,
 }
