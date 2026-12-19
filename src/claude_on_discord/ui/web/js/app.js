@@ -1,5 +1,6 @@
 import { ready, refresh } from "./api.js";
 import { h, icon } from "./dom.js";
+import { applyTheme } from "./theme.js";
 import * as home from "./pages/home.js";
 import * as settings from "./pages/settings.js";
 
@@ -21,11 +22,12 @@ function go(name) {
   }
 }
 
+await ready;
+await refresh();
+applyTheme();
 sidebar.append(
   h("div", { class: "brand" }, h("img", { src: "app.png", alt: "" }), "Claude on Discord"),
   ...Object.entries(PAGES).map(([name, [label, iconName]]) =>
     h("button", { class: "nav", type: "button", "data-page": name, onclick: () => go(name) }, icon(iconName), label)),
 );
-await ready;
-await refresh();
 go("home");

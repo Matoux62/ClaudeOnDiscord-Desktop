@@ -9,8 +9,15 @@ from .. import config
 from . import jsonfile
 
 DEFAULTS: dict[str, Any] = {
+    "theme": "midnight",
     "bot_name": "Claude",
 }
+
+
+def _theme(v: Any) -> str:
+    if not isinstance(v, str) or v not in config.THEMES:
+        raise ValueError("This theme does not exist.")
+    return v
 
 
 def _bot_name(v: Any) -> str:
@@ -21,6 +28,7 @@ def _bot_name(v: Any) -> str:
 
 
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
+    "theme": _theme,
     "bot_name": _bot_name,
 }
 

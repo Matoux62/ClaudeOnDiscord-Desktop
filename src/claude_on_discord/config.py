@@ -11,6 +11,17 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "ui" / "web"
 ICON_FILE = WEB_DIR / "app.ico"
 
+THEMES = {
+    "midnight": "#14161f",
+    "slate": "#2b2d31",
+    "oled": "#000000",
+    "forest": "#101a16",
+    "ember": "#1d1614",
+    "paper": "#f5f2ec",
+    "frost": "#eef2f8",
+    "mint": "#edf5f2",
+}
+
 
 def _data_dir() -> Path:
     override = os.environ.get("CLAUDE_ON_DISCORD_DATA")

@@ -1,0 +1,48 @@
+[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: #14161f; --panel: #1b1e2a; --raised: #262a39; --line: #30354a;
+  --text: #eceef7; --muted: #a0a6be; --accent: #8b97ff; --on-accent: #10121c;
+  --ok: #5fd39a; --warn: #f0b95b; --bad: #ff8080;
+}
+[data-theme="slate"] {
+  color-scheme: dark;
+  --bg: #2b2d31; --panel: #313338; --raised: #3e4047; --line: #4a4d55;
+  --text: #f2f3f5; --muted: #b8bcc5; --accent: #a3b1ff; --on-accent: #16181f;
+  --ok: #6bd69c; --warn: #f3c168; --bad: #ff9c98;
+}
+[data-theme="oled"] {
+  color-scheme: dark;
+  --bg: #000000; --panel: #0c0c0d; --raised: #1a1a1c; --line: #2a2a2e;
+  --text: #f5f5f6; --muted: #a1a1a8; --accent: #f5f5f6; --on-accent: #000000;
+  --ok: #4fd18b; --warn: #eab54d; --bad: #ff7676;
+}
+[data-theme="forest"] {
+  color-scheme: dark;
+  --bg: #101a16; --panel: #16231d; --raised: #20322a; --line: #2c4339;
+  --text: #e8f2ec; --muted: #9db5a9; --accent: #7fd6a4; --on-accent: #0b1611;
+  --ok: #7fd6a4; --warn: #e9bf62; --bad: #ff8f85;
+}
+[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #1d1614; --panel: #271d1a; --raised: #382a25; --line: #4a3831;
+  --text: #f7ece6; --muted: #c2aba0; --accent: #f08a5d; --on-accent: #1f110a;
+  --ok: #84cf95; --warn: #efc05f; --bad: #ff8b8b;
+}
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f5f2ec; --panel: #fffdf9; --raised: #ece7dd; --line: #dbd4c7;
+  --text: #26221c; --muted: #655e52; --accent: #b4492a; --on-accent: #ffffff;
+  --ok: #23734a; --warn: #8a5a00; --bad: #b3261e;
+}
+[data-theme="frost"] {
+  color-scheme: light;
+  --bg: #eef2f8; --panel: #ffffff; --raised: #e3e9f3; --line: #ced8e7;
+  --text: #17202e; --muted: #54617a; --accent: #2f5fd0; --on-accent: #ffffff;
+  --ok: #1c7350; --warn: #855800; --bad: #b42332;
+}
+[data-theme="mint"] {
+  color-scheme: light;
+  --bg: #edf5f2; --panel: #fbfefd; --raised: #dfece7; --line: #c6dad2;
+  --text: #14261f; --muted: #4d665d; --accent: #0f766e; --on-accent: #ffffff;
+  --ok: #1b7047; --warn: #835700; --bad: #b02a30;
+}
