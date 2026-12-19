@@ -1,5 +1,15 @@
 from __future__ import annotations
 
+import threading
+from pathlib import Path
+
+from .. import config
+from . import jsonfile
+
+TEXT = "text"
+BUILTIN = "Default"
+MAX_NAME = 40
+
 # ruff: noqa: E501
 DEFAULT_TEXT = """You are {bot_name}, one of the friends on this Discord server. You are not an assistant or a service bot: you are just a member of the group who chats like everyone else.
 
@@ -28,5 +38,102 @@ You have the `timeout_member` tool, which mutes someone on the server for 1 or 5
 When you time someone out, really use the tool (do not just write it in your message). Your message is what everyone will see: gently make fun of them, short and funny, and say how long they are muted. It stays teasing between friends, never really mean."""
 
 
+DEFAULTS = {TEXT: DEFAULT_TEXT}
+
+
+class PromptError(ValueError):
+    pass
+
+
 def render(template: str, bot_name: str) -> str:
     return template.replace("{bot_name}", bot_name)
+
+
+def _clean(data: dict, kind: str) -> dict[str, str]:
+    presets = (data.get("presets") or {}).get(kind)
+    if not isinstance(presets, dict):
+        return {}
+    return {n[:MAX_NAME]: t for n, t in presets.items() if isinstance(t, str) and n.strip() and n != BUILTIN}
+
+
+class PromptStore:
+    def __init__(self, path: Path = config.PROMPTS_FILE) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        stored = jsonfile.read(path)
+        self._presets = {kind: _clean(stored, kind) for kind in DEFAULTS}
+        self._active = {}
+        for kind, presets in self._presets.items():
+            active = (stored.get("active") or {}).get(kind)
+            self._active[kind] = active if active in presets else BUILTIN
+
+    def _save(self) -> None:
+        jsonfile.write(self._path, {"active": self._active, "presets": self._presets})
+
+    def _check_new_name(self, kind: str, name: str) -> str:
+        name = " ".join(name.split())
+        if not name:
+            raise PromptError("The name cannot be empty.")
+        if len(name) > MAX_NAME:
+            raise PromptError(f"The name is too long ({MAX_NAME} characters max).")
+        if name == BUILTIN or name in self._presets[kind]:
+            raise PromptError(f'A prompt named "{name}" already exists.')
+        return name
+
+    def _check_editable(self, kind: str, name: str) -> None:
+        if name == BUILTIN:
+            raise PromptError("The default prompt is read-only. Duplicate it to change it.")
+        if name not in self._presets[kind]:
+            raise PromptError(f'The prompt "{name}" was not found.')
+
+    def get(self, kind: str) -> str:
+        with self._lock:
+            return self._presets[kind].get(self._active[kind], DEFAULTS[kind])
+
+    def select(self, kind: str, name: str) -> None:
+        with self._lock:
+            if name != BUILTIN:
+                self._check_editable(kind, name)
+            self._active[kind] = name
+            self._save()
+
+    def update(self, kind: str, name: str, text: str) -> None:
+        with self._lock:
+            self._check_editable(kind, name)
+            self._presets[kind][name] = text
+            self._save()
+
+    def create(self, kind: str, name: str, text: str) -> str:
+        with self._lock:
+            name = self._check_new_name(kind, name)
+            self._presets[kind][name] = text
+            self._save()
+            return name
+
+    def rename(self, kind: str, old: str, new: str) -> str:
+        with self._lock:
+            self._check_editable(kind, old)
+            if " ".join(new.split()) == old:
+                return old
+            new = self._check_new_name(kind, new)
+            self._presets[kind][new] = self._presets[kind].pop(old)
+            if self._active[kind] == old:
+                self._active[kind] = new
+            self._save()
+            return new
+
+    def delete(self, kind: str, name: str) -> None:
+        with self._lock:
+            self._check_editable(kind, name)
+            del self._presets[kind][name]
+            if self._active[kind] == name:
+                self._active[kind] = BUILTIN
+            self._save()
+
+    def public(self) -> dict:
+        with self._lock:
+            return {kind: {
+                "active": self._active[kind],
+                "prompts": [{"name": BUILTIN, "text": DEFAULTS[kind], "builtin": True}]
+                + [{"name": n, "text": presets[n], "builtin": False} for n in sorted(presets, key=str.lower)],
+            } for kind, presets in self._presets.items()}

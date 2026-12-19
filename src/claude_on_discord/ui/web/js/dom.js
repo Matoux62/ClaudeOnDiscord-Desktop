@@ -8,6 +8,8 @@ const ICONS = {
   spark: "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",
   bot: "M6 9h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM12 9V5M9.5 13.5v1M14.5 13.5v1",
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M4 15h16",
+  prompt: "M5 19h14M6 15l9.5-9.5 3 3L9 18H6z",
+  copy: "M9 9h10v11H9zM5 15V4h10",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   key: "M14.5 13.5a4.5 4.5 0 1 0-4-4L4 16v4h4v-2h2v-2h2zM16 8h.01",
   plus: "M12 5v14M5 12h14",

@@ -67,8 +67,8 @@ def test_check_key_without_network(monkeypatch):
 
 
 @pytest.fixture
-def brain(settings, credentials):
-    return ClaudeBrain(settings, credentials)
+def brain(settings, credentials, prompts):
+    return ClaudeBrain(settings, credentials, prompts)
 
 
 CTX = Context(transcript="[21:00] Paul: yo", mention_author="Paul")
@@ -142,3 +142,10 @@ def test_invalid_timeouts_are_ignored(api, brain, credentials, call):
     credentials.add_key("a", KEY_A)
     api.content = [{"type": "text", "text": "bye"}, call]
     assert asyncio.run(brain.reply(Context(transcript="x", timeout_targets={"Paul": 2}))) == ("bye", None)
+
+
+def test_active_prompt_is_used(api, brain, credentials, prompts):
+    credentials.add_key("a", KEY_A)
+    prompts.select("text", prompts.create("text", "Pirate", "{bot_name} is a pirate {here}"))
+    asyncio.run(brain.reply(CTX))
+    assert api.requests[0]["system"] == "Claude is a pirate {here}"

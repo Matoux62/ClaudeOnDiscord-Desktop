@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import anthropic
 
 from ..core.credentials import CredentialStore
-from ..core.prompts import DEFAULT_MODERATION, DEFAULT_TEXT, render
+from ..core.prompts import DEFAULT_MODERATION, TEXT, PromptStore, render
 from ..core.settings import Settings
 
 # Thinking counts toward this limit, so a low value could leave no room for the reply.
@@ -95,9 +95,10 @@ def build_user_message(ctx: Context, bot_name: str) -> str:
 
 
 class ClaudeBrain:
-    def __init__(self, settings: Settings, credentials: CredentialStore) -> None:
+    def __init__(self, settings: Settings, credentials: CredentialStore, prompts: PromptStore) -> None:
         self._settings = settings
         self._credentials = credentials
+        self._prompts = prompts
         self._client: anthropic.AsyncAnthropic | None = None
         self._client_secret = ""
 
@@ -116,7 +117,7 @@ class ClaudeBrain:
         params: dict = {
             "model": self._settings.get("claude_model"),
             "max_tokens": _MAX_TOKENS,
-            "system": render(DEFAULT_TEXT, name),
+            "system": render(self._prompts.get(TEXT), name),
             "messages": [{"role": "user", "content": build_user_message(ctx, name)}],
             "output_config": {"effort": self._settings.get("effort")},
         }

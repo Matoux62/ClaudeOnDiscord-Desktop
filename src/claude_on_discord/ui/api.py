@@ -12,6 +12,7 @@ from ..bot.controller import BotController, BotError
 from ..core.credentials import CredentialError, CredentialStore
 from ..core.events import EventHub
 from ..core.names import NameStore
+from ..core.prompts import PromptStore
 from ..core.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -37,10 +38,12 @@ def endpoint(method: Callable) -> Callable:
 
 class Api:
     def __init__(self, settings: Settings, credentials: CredentialStore, names: NameStore,
-                 hub: EventHub, bot: BotController, paint_title_bar: Callable[[str, str, bool], None]) -> None:
+                 prompts: PromptStore, hub: EventHub, bot: BotController,
+                 paint_title_bar: Callable[[str, str, bool], None]) -> None:
         self._settings = settings
         self._credentials = credentials
         self._names = names
+        self._prompts = prompts
         self._hub = hub
         self._bot = bot
         self._paint_title_bar = paint_title_bar
@@ -53,6 +56,7 @@ class Api:
             "settings": self._settings.all(),
             "models": config.CLAUDE_MODELS,
             "credentials": self._credentials.public(),
+            "prompts": self._prompts.public(),
         }
 
     @endpoint
@@ -151,3 +155,26 @@ class Api:
     @endpoint
     def reset_memory(self) -> dict:
         return self._settings.update({"memory_reset_at": time.time()})
+
+    @endpoint
+    def save_prompt(self, kind: str, name: str, text: str) -> dict:
+        self._prompts.update(kind, name, text)
+        return self._prompts.public()
+
+    @endpoint
+    def create_prompt(self, kind: str, name: str, text: str) -> dict:
+        return {"name": self._prompts.create(kind, name, text), "prompts": self._prompts.public()}
+
+    @endpoint
+    def rename_prompt(self, kind: str, old: str, new: str) -> dict:
+        return {"name": self._prompts.rename(kind, old, new), "prompts": self._prompts.public()}
+
+    @endpoint
+    def delete_prompt(self, kind: str, name: str) -> dict:
+        self._prompts.delete(kind, name)
+        return self._prompts.public()
+
+    @endpoint
+    def activate_prompt(self, kind: str, name: str) -> dict:
+        self._prompts.select(kind, name)
+        return self._prompts.public()

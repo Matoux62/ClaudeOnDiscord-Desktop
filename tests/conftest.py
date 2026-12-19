@@ -4,6 +4,7 @@ from keyring.errors import PasswordDeleteError
 from claude_on_discord.core.credentials import CredentialStore
 from claude_on_discord.core.events import EventHub
 from claude_on_discord.core.names import NameStore
+from claude_on_discord.core.prompts import PromptStore
 from claude_on_discord.core.settings import Settings
 
 TOKEN = "M" * 26 + "." + "G" * 6 + "." + "Z" * 34 + "last"
@@ -50,3 +51,8 @@ def hub():
 @pytest.fixture
 def names(tmp_path):
     return NameStore(tmp_path / "names.json")
+
+
+@pytest.fixture
+def prompts(tmp_path):
+    return PromptStore(tmp_path / "prompts.json")

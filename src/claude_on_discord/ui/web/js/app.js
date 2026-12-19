@@ -4,11 +4,13 @@ import { applyTheme } from "./theme.js";
 import * as channels from "./pages/channels.js";
 import * as home from "./pages/home.js";
 import * as keys from "./pages/keys.js";
+import * as prompts from "./pages/prompts.js";
 import * as settings from "./pages/settings.js";
 
 const PAGES = {
   home: ["Home", "home", home],
   channels: ["Channels", "chat", channels],
+  prompts: ["Prompts", "prompt", prompts],
   keys: ["Keys", "key", keys],
   settings: ["Settings", "settings", settings],
 };
