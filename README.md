@@ -96,7 +96,7 @@ Build `release\setup.exe`, which needs [Inno Setup 6](https://jrsoftware.org/isi
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-How it works inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+How it works inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

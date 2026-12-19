@@ -11,7 +11,7 @@ export function mount(root) {
     bot(),
     data(),
     h("section", { class: "card" },
-      h("h2", {}, "About"),
+      h("h2", {}, `Version ${state.version}`),
       h("p", { class: "muted" },
         "Claude on Discord runs and controls a Claude-powered bot in your Discord text channels. MIT License."))));
 }

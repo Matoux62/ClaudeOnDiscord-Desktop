@@ -7,7 +7,7 @@ import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import config
+from .. import __version__, config
 from ..bot.brain import BrainError
 from ..bot.controller import BotController, BotError
 from ..core import jsonfile
@@ -64,6 +64,7 @@ class Api:
             "models": config.CLAUDE_MODELS,
             "credentials": self._credentials.public(),
             "prompts": self._prompts.public(),
+            "version": __version__,
             "data_dir": str(config.DATA_DIR),
             "installed": config.INSTALLED,
             "autostart_blocked": windows.autostart_blocked(),
