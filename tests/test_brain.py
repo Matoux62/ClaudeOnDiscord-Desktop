@@ -167,3 +167,13 @@ def test_calls_are_counted(api, brain, credentials, usage):
     total = usage.report(1, credentials.active_key()[0])["total"]
     assert (total["calls"], total["errors"], total["input"], total["output"]) == (2, 1, 1000, 100)
     assert total["cost"] == pytest.approx((1000 * 0.10 + 100 * 0.50) / 1e6)
+
+
+def test_monthly_limit_blocks_calls(api, brain, credentials, settings):
+    credentials.add_key("a", KEY_A)
+    settings.update({"claude_model": "claude-opus-5-5", "monthly_budget": 0.01})
+    asyncio.run(brain.reply(CTX, "#general"))
+    asyncio.run(brain.reply(CTX, "#general"))
+    with pytest.raises(BrainError, match="monthly limit"):
+        asyncio.run(brain.reply(CTX, "#general"))
+    assert len(api.requests) == 2

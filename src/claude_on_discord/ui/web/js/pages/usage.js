@@ -1,6 +1,6 @@
-import { call, state } from "../api.js";
+import { call, save, state } from "../api.js";
 import { barChart } from "../chart.js";
-import { button, fmt, h, segmented } from "../dom.js";
+import { ask, button, fmt, h, icon, segmented, toast } from "../dom.js";
 
 const PERIODS = [["1", "Today"], ["7", "7 days"], ["30", "30 days"], ["90", "90 days"]];
 
@@ -61,6 +61,7 @@ export function mount(root) {
         tile("Calls", fmt.int(total.calls), total.errors ? `${fmt.int(total.errors)} failed` : "no errors"),
         tile("Tokens read", fmt.compact(total.input), "prompt and messages"),
         tile("Tokens written", fmt.compact(total.output), "thinking included")),
+      budgetCard(),
       dailyCard(),
       h("div", { class: "two-cols" },
         breakdown("Per model", "Model", report.models.map((r) => ({ ...r, name: fmt.model(r.name) }))),
@@ -69,6 +70,38 @@ export function mount(root) {
       content.append(h("p", { class: "muted small" },
         `${fmt.int(total.unpriced)} calls used a model with an unknown price and are not in the cost.`));
     }
+  }
+
+  function budgetCard() {
+    const budget = state.settings.monthly_budget;
+    const spent = report.month_cost;
+    const ratio = budget ? spent / budget : 0;
+    return h("section", { class: "card" },
+      h("div", { class: "row" },
+        h("div", { class: "grow" }, h("h2", {}, "Monthly limit"),
+          h("p", { class: "muted small" }, budget
+            ? `${fmt.usd(spent)} of ${fmt.usd(budget)} this month, all keys included. Claude stops replying once it is reached.`
+            : "None. With a limit, Claude stops replying once the amount is reached.")),
+        ratio >= 1 && h("span", { class: "row small" }, icon("warn"), "Limit reached"),
+        button(budget ? "Change" : "Set a limit", editBudget)),
+      budget > 0 && h("div", {
+        class: `meter ${ratio >= 1 ? "bad" : ratio >= 0.8 ? "warn" : ""}`, role: "meter", "aria-label": "Limit used",
+        "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.min(100, Math.round(ratio * 100)),
+      }, h("div", { style: `width:${Math.min(100, ratio * 100)}%` })));
+  }
+
+  async function editBudget() {
+    const answer = await ask({
+      title: "Monthly limit", text: "In dollars, for all keys together. Use 0 for no limit.",
+      fields: [{ name: "budget", label: "Amount ($)", value: String(state.settings.monthly_budget || "") }],
+      confirm: "Save",
+    });
+    if (!answer) return;
+    const value = Number(answer.budget.replace(",", ".").replace("$", "").trim());
+    if (Number.isNaN(value)) throw new Error("This is not a valid amount.");
+    await save({ monthly_budget: value });
+    draw();
+    toast(value ? `Limit set to ${fmt.usd(value)} per month.` : "Monthly limit removed.");
   }
 
   function dailyCard() {

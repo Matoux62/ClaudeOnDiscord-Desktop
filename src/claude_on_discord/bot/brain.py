@@ -119,6 +119,11 @@ class ClaudeBrain:
             self._client_secret = secret
         return self._client, key_id
 
+    def _check_budget(self) -> None:
+        budget = self._settings.get("monthly_budget")
+        if budget and self._usage.month_cost() >= budget:
+            raise BrainError(f"The monthly limit (${budget:.2f}) is reached. You can raise it in the Usage page.")
+
     def request_params(self, ctx: Context, system: str | None = None) -> dict:
         name = self._settings.get("bot_name")
         params: dict = {
@@ -135,6 +140,7 @@ class ClaudeBrain:
         return params
 
     async def reply(self, ctx: Context, channel: str, system: str | None = None) -> tuple[str, TimeoutRequest | None]:
+        self._check_budget()
         client, key_id = self._get_client()
         params = self.request_params(ctx, system)
         model = params["model"]

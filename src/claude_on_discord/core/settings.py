@@ -21,6 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "intercept_replies": False,
     "memory_reset_at": None,
     "timeout_enabled": True,
+    "monthly_budget": 0.0,
     "last_guild": "",
     "last_channel": "",
 }
@@ -79,6 +80,13 @@ def _timestamp(v: Any) -> float | None:
     return None if v is None else float(v)
 
 
+def _budget(v: Any) -> float:
+    v = float(v)
+    if not 0 <= v <= 100_000:
+        raise ValueError("The limit must be between 0 and 100,000 dollars.")
+    return round(v, 2)
+
+
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
@@ -91,6 +99,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "intercept_replies": _bool,
     "memory_reset_at": _timestamp,
     "timeout_enabled": _bool,
+    "monthly_budget": _budget,
     "last_guild": _id,
     "last_channel": _id,
 }

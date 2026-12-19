@@ -24,6 +24,8 @@ def test_settings_survive_restart(path):
     {"effort": "max"},
     {"accent": "#12345g"},
     {"unknown": 1},
+    {"monthly_budget": -1},
+    {"monthly_budget": float("nan")},
 ])
 def test_invalid_changes_are_rejected(path, bad):
     settings = Settings(path)
