@@ -1,5 +1,5 @@
-import { call } from "./api.js";
-import { button, fmt, h, icon } from "./dom.js";
+import { call, save, state } from "./api.js";
+import { button, fmt, h, icon, toast } from "./dom.js";
 
 function interceptCard(item) {
   const area = h("textarea", {
@@ -34,3 +34,18 @@ const LOG_ICONS = { info: "info", bot: "bot", warn: "warn", error: "warn" };
 
 export const logLine = (entry) => h("div", { class: `log-line ${entry.level}` },
   h("time", {}, fmt.time(entry.ts)), icon(LOG_ICONS[entry.level]), h("span", {}, entry.text));
+
+export function modelSelect(onsaved) {
+  const select = h("select", {
+    "aria-label": "Model",
+    onchange: async () => {
+      try {
+        await save({ claude_model: select.value });
+      } catch (e) {
+        toast(e.message, "bad");
+      }
+      onsaved?.();
+    },
+  }, state.models.map((m) => h("option", { value: m.id, selected: m.id === state.settings.claude_model }, m.label)));
+  return select;
+}

@@ -211,6 +211,7 @@ tr:last-child td { border-bottom: 0; }
 .call-item:hover, .call-item[aria-current="true"] { background: var(--raised); }
 .pre { margin: 0; padding: 12px 14px; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: 12.5px/1.6 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 summary { padding: 4px 0 8px; font-weight: 500; cursor: pointer; }
+.home-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .tag.on { background: var(--accent); color: var(--on-accent); }
 
@@ -219,11 +220,9 @@ summary { padding: 4px 0 8px; font-weight: 500; cursor: pointer; }
 .toast.ok .icon { color: var(--ok); }
 .toast.bad .icon { color: var(--bad); }
 
-.welcome { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; }
-.welcome img { margin-bottom: 10px; }
 
 @media (max-width: 1080px) {
-  .two-cols, .calls { grid-template-columns: minmax(0, 1fr); }
+  .home-cols, .two-cols, .calls { grid-template-columns: minmax(0, 1fr); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile:nth-child(3) { border-left: 0; }
   .tile:nth-child(n + 3) { border-top: 1px solid var(--line); }

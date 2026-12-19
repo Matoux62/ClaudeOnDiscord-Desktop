@@ -27,7 +27,7 @@ const badge = h("span", { class: "badge", title: "Replies to review" });
 let current = "home";
 let mounted = null;
 
-function go(name) {
+export function go(name) {
   mounted?.unmount?.();
   current = name;
   root.replaceChildren();

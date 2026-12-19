@@ -1,21 +1,54 @@
-import { state } from "../api.js";
-import { h } from "../dom.js";
-import { syncIntercepts } from "../widgets.js";
+import { call, save, state } from "../api.js";
+import { go } from "../app.js";
+import { button, fmt, h, setting, toggle } from "../dom.js";
+import { logLine, modelSelect, syncIntercepts } from "../widgets.js";
 
 export function mount(root) {
   const pending = h("div", { class: "stack" });
-  const welcome = h("div", { class: "welcome" },
-    h("img", { src: "app.png", alt: "", width: 96, height: 96 }),
-    h("h1", {}, "Claude on Discord"),
-    h("p", { class: "muted" }, "Your Claude-powered Discord bot."));
-  root.append(welcome, h("div", { class: "page", hidden: true }, h("header", { class: "page-head" }, h("h1", {}, "Replies to review")), pending));
+  const tiles = h("div", { class: "tiles" });
+  const logs = h("div", { class: "log" });
+  const { settings } = state;
 
-  function draw() {
-    syncIntercepts(pending, state.intercepts);
-    welcome.hidden = state.intercepts.length > 0;
-    pending.parentElement.hidden = !state.intercepts.length;
+  root.append(h("div", { class: "page" },
+    h("header", { class: "page-head" }, h("h1", {}, "Home")),
+    pending, tiles,
+    h("div", { class: "home-cols" },
+      h("section", { class: "card" },
+        h("div", { class: "row" }, h("h2", { class: "grow" }, "Latest activity"),
+          button("See all", () => go("activity"), { kind: "quiet" })),
+        logs),
+      h("section", { class: "card list" },
+        h("h2", {}, "Quick settings"),
+        h("label", { class: "field" }, h("span", {}, "Model"), modelSelect()),
+        setting("Review before sending", "Every reply waits for your approval.",
+          toggle(settings.intercept_replies, (on) => save({ intercept_replies: on }), "Review before sending")),
+        setting("Timeouts", "Claude can mute someone who insults it.",
+          toggle(settings.timeout_enabled, (on) => save({ timeout_enabled: on }), "Timeouts"))))));
+
+  async function drawTiles() {
+    const { total, month_cost: month } = await call("usage", 1);
+    const tile = (label, value) =>
+      h("div", { class: "tile" }, h("div", { class: "muted small" }, label), h("div", { class: "value" }, value));
+    tiles.replaceChildren(
+      tile("Replies today", fmt.int(total.calls - total.errors)),
+      tile("Estimated cost today", fmt.usd(total.cost)),
+      tile("Estimated cost this month", fmt.usd(month)),
+      tile("Average response time", total.seconds ? fmt.seconds(total.seconds) : "–"));
   }
 
-  draw();
-  return { on: (kind) => { if (kind.startsWith("intercept")) draw(); } };
+  function drawLogs() {
+    logs.replaceChildren(...state.logs.slice(-8).reverse().map(logLine));
+    if (!state.logs.length) logs.append(h("p", { class: "empty" }, "Nothing yet. What the bot does will show up here."));
+  }
+
+  drawTiles();
+  drawLogs();
+  syncIntercepts(pending, state.intercepts);
+  return {
+    on(kind) {
+      if (kind === "usage") drawTiles();
+      else if (kind === "log") drawLogs();
+      else if (kind.startsWith("intercept")) syncIntercepts(pending, state.intercepts);
+    },
+  };
 }
