@@ -11,6 +11,10 @@ _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Su
 NameOf = Callable[[discord.abc.User], str]
 
 
+def now_sentence(now: datetime) -> str:
+    return f"It is {_DAYS[now.weekday()]} {now:%Y-%m-%d}, {now:%H:%M}."
+
+
 def when(t: datetime, now: datetime) -> str:
     days = (now.date() - t.date()).days
     if days == 0:
@@ -40,6 +44,27 @@ def readable(m: discord.Message, name_of: NameOf, now: datetime) -> str:
 
 def is_image(a: discord.Attachment) -> bool:
     return (a.content_type or "").startswith("image/")
+
+
+def transcript_line(m: discord.Message, me_id: int, name_of: NameOf, now: datetime) -> str:
+    author = name_of(m.author)
+    if m.author.id == me_id:
+        author += " (you)"
+    elif m.author.bot:
+        author += " [bot]"
+    ref = m.reference.resolved if m.reference else None
+    if isinstance(ref, discord.Message):
+        author += f" (replying to {name_of(ref.author)})"
+    text = readable(m, name_of, now)
+    extras = []
+    if m.attachments:
+        extras.append("[image]" if any(map(is_image, m.attachments)) else "[file]")
+    if m.stickers:
+        extras.append("[sticker]")
+    if m.embeds and not text.strip():
+        extras.append("[link]")
+    body = " ".join(x for x in [text.strip(), *extras] if x) or "[empty message]"
+    return f"[{when(m.created_at.astimezone(), now)}] {author}: {body}"
 
 
 def message_view(m: discord.Message, me_id: int, name_of: NameOf) -> dict:

@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from claude_on_discord.bot.text import readable, when
+from claude_on_discord.bot.text import readable, transcript_line, when
 
 NOW = datetime(2026, 12, 19, 21, 30).astimezone()
 
@@ -39,3 +39,12 @@ def test_readable_replaces_discord_tags():
 
 def test_readable_ignores_absurd_timestamps():
     assert readable(message("<t:99999999999999999999>"), name_of, NOW) == "<t:99999999999999999999>"
+
+
+def test_transcript_line():
+    assert transcript_line(message("yo"), 1, name_of, NOW) == "[21:30] Paul: yo"
+    assert transcript_line(message("", user(1, "Claude", True)), 1, name_of, NOW) == \
+        "[21:30] Claude (you): [empty message]"
+    image = NS(content_type="image/png")
+    assert transcript_line(message("", user(4, "Bip", True), attachments=[image]), 1, name_of, NOW) == \
+        "[21:30] Bip [bot]: [image]"

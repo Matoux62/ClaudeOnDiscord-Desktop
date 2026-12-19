@@ -1,10 +1,89 @@
 from __future__ import annotations
 
+import re
+from dataclasses import dataclass
+
 import anthropic
+
+from ..core.credentials import CredentialStore
+from ..core.prompts import DEFAULT_TEXT, render
+from ..core.settings import Settings
+
+_MODEL = "claude-haiku-5-5"
+_EFFORT = "medium"
+# Thinking counts toward this limit, so a low value could leave no room for the reply.
+_MAX_TOKENS = 8000
+_TIMEOUT_SECONDS = 90.0
+_DISCORD_LIMIT = 1900
 
 
 class BrainError(RuntimeError):
     pass
+
+
+@dataclass
+class Context:
+    transcript: str
+    now: str = ""
+    mention_author: str | None = None
+    last_is_mine: bool = False
+
+
+def build_user_message(ctx: Context, bot_name: str) -> str:
+    parts = [ctx.now] if ctx.now else []
+    parts.append(f"The latest messages in the channel, oldest first:\n<messages>\n{ctx.transcript}\n</messages>")
+    if ctx.mention_author:
+        task = f"{ctx.mention_author} mentioned you: reply directly to what they said to you."
+    elif ctx.last_is_mine:
+        task = ("The last message in the channel is yours and nobody has replied since. Do not rephrase what you "
+                "just said: bring up something really new.")
+    else:
+        task = "Nobody mentioned you: join in with a message that reacts to what was just said."
+    parts.append(f'{task} Write only the text of your message, without a prefix like "{bot_name}:".')
+    return "\n\n".join(parts)
+
+
+class ClaudeBrain:
+    def __init__(self, settings: Settings, credentials: CredentialStore) -> None:
+        self._settings = settings
+        self._credentials = credentials
+        self._client: anthropic.AsyncAnthropic | None = None
+        self._client_secret = ""
+
+    def _get_client(self) -> anthropic.AsyncAnthropic:
+        _, secret = self._credentials.active_key()
+        if not secret:
+            raise BrainError("No Claude API key. Add one in the Keys page.")
+        if self._client is None or secret != self._client_secret:
+            # The previous client is left open: a reply may still be using it.
+            self._client = anthropic.AsyncAnthropic(api_key=secret, max_retries=2, timeout=_TIMEOUT_SECONDS)
+            self._client_secret = secret
+        return self._client
+
+    def request_params(self, ctx: Context) -> dict:
+        name = self._settings.get("bot_name")
+        return {
+            "model": _MODEL,
+            "max_tokens": _MAX_TOKENS,
+            "system": render(DEFAULT_TEXT, name),
+            "messages": [{"role": "user", "content": build_user_message(ctx, name)}],
+            "output_config": {"effort": _EFFORT},
+        }
+
+    async def reply(self, ctx: Context) -> str:
+        client = self._get_client()
+        try:
+            response = await client.messages.create(**self.request_params(ctx))
+        except anthropic.APIError as exc:
+            raise BrainError(explain(exc)) from exc
+        if response.stop_reason == "refusal":
+            raise BrainError("Claude declined to answer this conversation.")
+        text = "".join(b.text for b in response.content if b.type == "text").strip()
+        return _strip_prefix(text, self._settings.get("bot_name"))[:_DISCORD_LIMIT]
+
+
+def _strip_prefix(text: str, bot_name: str) -> str:
+    return re.sub(rf"^\s*{re.escape(bot_name)}\s*(\(you\))?\s*:\s*", "", text, flags=re.I)
 
 
 async def check_key(secret: str) -> None:

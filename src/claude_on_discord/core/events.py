@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from collections import deque
 from typing import Any
+
+log = logging.getLogger("claude_on_discord")
+_LEVELS = {"error": logging.ERROR, "warn": logging.WARNING}
 
 
 class EventHub:
@@ -20,6 +25,10 @@ class EventHub:
         with self._lock:
             self._seq += 1
             self._events.append({"seq": self._seq, "kind": kind, "data": data})
+
+    def log(self, level: str, text: str) -> None:
+        log.log(_LEVELS.get(level, logging.INFO), text)
+        self.emit("log", level=level, text=text, ts=time.time())
 
     def poll(self, after: int) -> dict:
         with self._lock:

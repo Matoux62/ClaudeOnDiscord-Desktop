@@ -70,6 +70,7 @@ async function poll() {
       } else if (kind === "guilds") {
         state.guilds = data.guilds;
       }
+      if (kind === "log" && ["warn", "error"].includes(data.level)) toast(data.text, "bad");
       mounted?.on?.(kind, data);
     }
   } catch (e) {

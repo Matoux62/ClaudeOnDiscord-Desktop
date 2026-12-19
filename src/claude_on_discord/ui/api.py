@@ -130,3 +130,7 @@ class Api:
     @endpoint
     def invite(self) -> None:
         webbrowser.open(self._bot.invite_url())
+
+    @endpoint
+    def react(self, channel_id: str) -> None:
+        self._bot.react(channel_id)

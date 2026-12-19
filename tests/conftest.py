@@ -1,6 +1,10 @@
 import pytest
 from keyring.errors import PasswordDeleteError
 
+from claude_on_discord.core.credentials import CredentialStore
+from claude_on_discord.core.events import EventHub
+from claude_on_discord.core.settings import Settings
+
 TOKEN = "M" * 26 + "." + "G" * 6 + "." + "Z" * 34 + "last"
 KEY_A = "sk-ant-api03-" + "a" * 40 + "AAAA"
 KEY_B = "sk-ant-api03-" + "b" * 40 + "BBBB"
@@ -25,3 +29,18 @@ class FakeKeyring:
 @pytest.fixture
 def keyring():
     return FakeKeyring()
+
+
+@pytest.fixture
+def credentials(tmp_path, keyring):
+    return CredentialStore(tmp_path / "keys.json", backend=keyring)
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(tmp_path / "settings.json")
+
+
+@pytest.fixture
+def hub():
+    return EventHub()

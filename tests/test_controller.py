@@ -9,9 +9,6 @@ from conftest import TOKEN
 
 from claude_on_discord.bot import controller as module
 from claude_on_discord.bot.controller import BotController, BotError
-from claude_on_discord.core.credentials import CredentialStore
-from claude_on_discord.core.events import EventHub
-from claude_on_discord.core.settings import Settings
 
 
 def wait_until(condition, timeout=5.0):
@@ -26,9 +23,8 @@ def states(bot):
 
 
 @pytest.fixture
-def bot(tmp_path, keyring):
-    controller = BotController(Settings(tmp_path / "settings.json"),
-                               CredentialStore(tmp_path / "keys.json", backend=keyring), EventHub())
+def bot(settings, credentials, hub):
+    controller = BotController(settings, credentials, None, hub)
     controller.tokens = []
     controller.failures = []
 

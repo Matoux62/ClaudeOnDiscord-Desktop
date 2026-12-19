@@ -5,6 +5,7 @@ import mimetypes
 import webview
 
 from . import config
+from .bot.brain import ClaudeBrain
 from .bot.controller import BotController
 from .core.credentials import CredentialStore
 from .core.events import EventHub
@@ -19,7 +20,7 @@ def main() -> None:
     settings = Settings()
     credentials = CredentialStore()
     hub = EventHub()
-    bot = BotController(settings, credentials, hub)
+    bot = BotController(settings, credentials, ClaudeBrain(settings, credentials), hub)
 
     def paint_title_bar(background: str, text: str, dark: bool) -> None:
         windows.paint_title_bar(window.native.Handle.ToInt64(), background, text, dark)

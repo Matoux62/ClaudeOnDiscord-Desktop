@@ -98,7 +98,8 @@ export function mount(root) {
       h("header", {},
         h("div", { class: "grow" },
           h("h1", { class: "ellipsis" }, `# ${c.name}`),
-          c.topic && h("div", { class: "muted small ellipsis", title: c.topic }, c.topic))),
+          c.topic && h("div", { class: "muted small ellipsis", title: c.topic }, c.topic)),
+        c.writable && button("Make Claude react", () => call("react", id), { icon: "spark" })),
       list,
       h("div", { class: "composer" },
         !state.status.bot?.content_intent && notice(

@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 import threading
+from datetime import datetime
 from typing import Any
 
 import aiohttp
@@ -12,12 +13,13 @@ import discord
 from ..core.credentials import CredentialStore
 from ..core.events import EventHub
 from ..core.settings import Settings
-from . import brain
-from .text import message_view
+from .brain import BrainError, ClaudeBrain, Context, check_key
+from .text import message_view, now_sentence, transcript_line
 
 log = logging.getLogger(__name__)
 
 _RETRY_MIN, _RETRY_MAX = 5.0, 60.0
+_HISTORY = 15
 
 
 class BotError(RuntimeError):
@@ -25,15 +27,19 @@ class BotError(RuntimeError):
 
 
 class BotController:
-    def __init__(self, settings: Settings, credentials: CredentialStore, hub: EventHub) -> None:
+    def __init__(self, settings: Settings, credentials: CredentialStore, brain: ClaudeBrain,
+                 hub: EventHub) -> None:
         self.settings = settings
         self.credentials = credentials
+        self.brain = brain
         self.hub = hub
         self.client: discord.Client | None = None
         self._status: dict[str, Any] = {"state": "off", "text": "Offline", "bot": None}
         self._session: asyncio.Task | None = None
         self._retry_in = _RETRY_MIN
         self._watched = 0
+        self._reacting: set[int] = set()
+        self._tasks: set[asyncio.Task] = set()
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run_loop, name="bot", daemon=True).start()
 
@@ -123,6 +129,8 @@ class BotController:
         try:
             await client.start(token)
         finally:
+            for task in self._tasks:
+                task.cancel()
             self.client = None
             with contextlib.suppress(Exception):
                 await client.close()
@@ -256,5 +264,54 @@ class BotController:
         permissions = discord.Permissions(view_channel=True, send_messages=True, read_message_history=True)
         return discord.utils.oauth_url(int(bot["id"]), permissions=permissions, scopes=("bot",))
 
+    def react(self, channel_id: str) -> None:
+        async def run() -> None:
+            channel = self._channel(channel_id)
+            if channel.id in self._reacting:
+                raise BotError("Claude is already writing in this channel.")
+            self._spawn(self._react_safely(channel))
+        self._call(run())
+
+    def _spawn(self, coro) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+    async def _react_safely(self, channel: discord.TextChannel) -> None:
+        self._reacting.add(channel.id)
+        try:
+            await self._react(channel)
+        except (BrainError, BotError) as exc:
+            self.hub.log("error", f"#{channel.name}: {exc}")
+        except discord.HTTPException as exc:
+            self.hub.log("error", f"#{channel.name}: Discord refused ({exc.text or exc}).")
+        except Exception as exc:
+            log.exception("Reply in #%s failed", channel.name)
+            self.hub.log("error", f"#{channel.name}: unexpected error ({exc}).")
+        finally:
+            self._reacting.discard(channel.id)
+
+    async def _react(self, channel: discord.TextChannel) -> None:
+        me_id = self.client.user.id
+        messages = [m async for m in channel.history(limit=_HISTORY)][::-1]
+        if not messages:
+            raise BotError("there is nothing to read in this channel.")
+        if not self.client.intents.message_content and not any(m.content for m in messages if m.author.id != me_id):
+            raise BotError("Discord hides message text. Turn on Message Content Intent in the Developer Portal.")
+        now = datetime.now().astimezone()
+        context = Context(
+            transcript="\n".join(transcript_line(m, me_id, self._name_of, now) for m in messages),
+            now=now_sentence(now),
+            last_is_mine=messages[-1].author.id == me_id,
+        )
+        async with channel.typing():
+            text = await self.brain.reply(context)
+        if not text:
+            self.hub.log("warn", f"#{channel.name}: Claude had nothing to say.")
+            return
+        await channel.send(text)
+        self.hub.log("bot", f"#{channel.name}: {text}")
+
     def check_key(self, secret: str) -> None:
-        self._call(brain.check_key(secret), timeout=45.0)
+        self._call(check_key(secret), timeout=45.0)

@@ -1,20 +1,43 @@
 import asyncio
+import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from conftest import KEY_A, KEY_B
 
-from claude_on_discord.bot.brain import BrainError, check_key
+from claude_on_discord.bot.brain import BrainError, ClaudeBrain, Context, check_key
 
 
 @pytest.fixture
 def api(monkeypatch):
     class Handler(BaseHTTPRequestHandler):
+        requests = []
+        keys = []
+        status = 200
+        content = [{"type": "text", "text": "Claude: hi"}]
+        stop_reason = "end_turn"
+
         def do_GET(self):
             valid = KEY_A in (self.headers["Authorization"] or "")
-            body = b'{"data": [], "has_more": false}' if valid else b'{"error": {"message": "invalid"}}'
-            self.send_response(200 if valid else 401)
+            self.answer(200 if valid else 401, {"data": [], "has_more": False})
+
+        def do_POST(self):
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            Handler.requests.append(request)
+            Handler.keys.append(self.headers["Authorization"].removeprefix("Bearer "))
+            if Handler.status != 200:
+                self.answer(Handler.status, {"type": "error", "error": {
+                    "type": "x", "message": "Your credit balance is too low"}})
+                return
+            self.answer(200, {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": request["model"],
+                "content": Handler.content, "stop_reason": Handler.stop_reason, "stop_sequence": None,
+                "usage": {"input_tokens": 1000, "output_tokens": 100}})
+
+        def answer(self, status, data):
+            body = json.dumps(data).encode()
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -41,3 +64,42 @@ def test_check_key_without_network(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:1")
     with pytest.raises(BrainError, match="unreachable"):
         asyncio.run(check_key(KEY_A))
+
+
+@pytest.fixture
+def brain(settings, credentials):
+    return ClaudeBrain(settings, credentials)
+
+
+CTX = Context(transcript="[21:00] Paul: yo", mention_author="Paul")
+
+
+def test_reply(api, brain, credentials):
+    credentials.add_key("a", KEY_A)
+    assert asyncio.run(brain.reply(CTX)) == "hi"
+    (sent,) = api.requests
+    assert sent["system"].startswith("You are Claude,")
+    assert "[21:00] Paul: yo" in sent["messages"][0]["content"]
+    assert "Paul mentioned you" in sent["messages"][0]["content"]
+
+
+def test_changing_key_applies_to_the_next_reply(api, brain, credentials):
+    async def run():
+        credentials.add_key("a", KEY_A)
+        await brain.reply(CTX)
+        credentials.activate_key(credentials.add_key("b", KEY_B))
+        await brain.reply(CTX)
+    asyncio.run(run())
+    assert api.keys == [KEY_A, KEY_B]
+
+
+def test_reply_errors_are_explained(api, brain, credentials):
+    with pytest.raises(BrainError, match="No Claude API key"):
+        asyncio.run(brain.reply(CTX))
+    credentials.add_key("a", KEY_A)
+    api.status = 400
+    with pytest.raises(BrainError, match="credit has run out"):
+        asyncio.run(brain.reply(CTX))
+    api.status, api.stop_reason = 200, "refusal"
+    with pytest.raises(BrainError, match="declined"):
+        asyncio.run(brain.reply(CTX))
