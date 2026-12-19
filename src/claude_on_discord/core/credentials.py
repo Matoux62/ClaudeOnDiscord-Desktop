@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import threading
+import time
+import uuid
 from pathlib import Path
 
 import keyring
@@ -16,16 +18,27 @@ class CredentialError(ValueError):
     pass
 
 
+def _hint(secret: str) -> str:
+    return "…" + secret[-4:]
+
+
+def _label(label: str) -> str:
+    return " ".join(label.split())[:40] or "Unnamed key"
+
+
 class CredentialStore:
     def __init__(self, path: Path = config.KEYS_FILE, service: str = config.APP_ID, backend=keyring) -> None:
         self._path = path
         self._service = service
         self._keyring = backend
         self._lock = threading.RLock()
-        self._discord_hint = str(jsonfile.read(path).get("discord_hint", ""))
+        data = jsonfile.read(path)
+        self._discord_hint = str(data.get("discord_hint", ""))
+        self._keys: list[dict] = [k for k in data.get("keys", []) if isinstance(k, dict) and k.get("id")]
+        self._active = str(data.get("active", ""))
 
     def _save(self) -> None:
-        jsonfile.write(self._path, {"discord_hint": self._discord_hint})
+        jsonfile.write(self._path, {"discord_hint": self._discord_hint, "keys": self._keys, "active": self._active})
 
     def _read(self, name: str) -> str:
         try:
@@ -58,7 +71,7 @@ class CredentialStore:
             raise CredentialError("This is not a Discord bot token (three parts separated by dots).")
         with self._lock:
             self._write(_DISCORD, token)
-            self._discord_hint = "…" + token[-4:]
+            self._discord_hint = _hint(token)
             self._save()
 
     def delete_discord_token(self) -> None:
@@ -67,6 +80,55 @@ class CredentialStore:
             self._discord_hint = ""
             self._save()
 
+    def _find(self, key_id: str) -> dict:
+        for key in self._keys:
+            if key["id"] == key_id:
+                return key
+        raise CredentialError("This key no longer exists.")
+
+    def add_key(self, label: str, secret: str) -> str:
+        secret = secret.strip()
+        if not secret.startswith("sk-ant-") or len(secret) < 30 or any(c.isspace() for c in secret):
+            raise CredentialError("A Claude API key starts with sk-ant-.")
+        if secret.startswith("sk-ant-admin"):
+            raise CredentialError("This is an admin key. Create a standard API key instead.")
+        with self._lock:
+            if any(self.key_secret(k["id"]) == secret for k in self._keys):
+                raise CredentialError("This key is already saved.")
+            key_id = uuid.uuid4().hex[:12]
+            self._write(f"claude:{key_id}", secret)
+            self._keys.append({"id": key_id, "label": _label(label), "hint": _hint(secret), "added": time.time()})
+            self._active = self._active or key_id
+            self._save()
+            return key_id
+
+    def rename_key(self, key_id: str, label: str) -> None:
+        with self._lock:
+            self._find(key_id)["label"] = _label(label)
+            self._save()
+
+    def delete_key(self, key_id: str) -> None:
+        with self._lock:
+            key = self._find(key_id)
+            self._delete(f"claude:{key_id}")
+            self._keys.remove(key)
+            if self._active == key_id:
+                self._active = self._keys[0]["id"] if self._keys else ""
+            self._save()
+
+    def activate_key(self, key_id: str) -> None:
+        with self._lock:
+            self._find(key_id)
+            self._active = key_id
+            self._save()
+
+    def key_secret(self, key_id: str) -> str:
+        return self._read(f"claude:{key_id}")
+
+    def active_key(self) -> tuple[str, str]:
+        with self._lock:
+            return (self._active, self.key_secret(self._active)) if self._active else ("", "")
+
     def public(self) -> dict:
         with self._lock:
-            return {"discord": self._discord_hint}
+            return {"discord": self._discord_hint, "keys": [dict(k) for k in self._keys], "active": self._active}

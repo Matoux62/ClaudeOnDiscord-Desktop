@@ -13,6 +13,7 @@ from ..core.settings import Settings
 log = logging.getLogger(__name__)
 
 _LINKS = {
+    "claude_keys": "https://platform.claude.com/settings/keys",
     "discord_portal": "https://discord.com/developers/applications",
 }
 
@@ -82,4 +83,24 @@ class Api:
     def delete_discord_token(self) -> dict:
         self._bot.disconnect()
         self._credentials.delete_discord_token()
+        return self._credentials.public()
+
+    @endpoint
+    def add_key(self, label: str, secret: str) -> dict:
+        self._credentials.add_key(label, secret)
+        return self._credentials.public()
+
+    @endpoint
+    def rename_key(self, key_id: str, label: str) -> dict:
+        self._credentials.rename_key(key_id, label)
+        return self._credentials.public()
+
+    @endpoint
+    def delete_key(self, key_id: str) -> dict:
+        self._credentials.delete_key(key_id)
+        return self._credentials.public()
+
+    @endpoint
+    def activate_key(self, key_id: str) -> dict:
+        self._credentials.activate_key(key_id)
         return self._credentials.public()

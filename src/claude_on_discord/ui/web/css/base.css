@@ -44,6 +44,7 @@ h2 { font-size: 15px; font-weight: 600; }
 .page-head { display: flex; align-items: center; gap: 16px; min-height: 36px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
 .card > h2 { margin-bottom: 4px; }
+.row + .list { margin-top: 14px; }
 .list > * { padding: 14px 0; border-top: 1px solid var(--line); }
 .list > *:first-child { border-top: 0; padding-top: 0; }
 .list > *:last-child { padding-bottom: 0; }
@@ -65,9 +66,13 @@ input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid
 .btn.quiet:hover:not(:disabled) { background: var(--raised); }
 .btn.danger { color: var(--bad); }
 
+::placeholder { color: var(--muted); opacity: 1; }
+.tag { padding: 1px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500; }
+.empty { padding: 28px 16px 8px; text-align: center; color: var(--muted); }
+
 .setting { display: flex; align-items: center; gap: 24px; }
 .setting > :first-child { flex: 1; min-width: 0; }
-.setting .title { font-weight: 500; }
+.title { font-weight: 500; }
 .setting .control { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .setting .control:has(input[type="text"]) { width: 260px; }
 
