@@ -122,6 +122,9 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .message.me .author { color: var(--accent); }
 .message time { font-size: 12px; color: var(--muted); margin-left: 8px; }
 .message .reply-ref { font-size: 12.5px; color: var(--muted); }
+.message .tools { position: absolute; right: 16px; top: -14px; display: none; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.message:hover .tools, .message:focus-within .tools { display: flex; }
+.message .tools .btn { min-height: 28px; width: 30px; }
 .attachment { display: block; max-width: min(320px, 100%); max-height: 240px; margin-top: 6px; border-radius: 8px; }
 .composer { display: grid; gap: 10px; padding: 12px 20px 18px; }
 .composer .box { display: flex; align-items: flex-end; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

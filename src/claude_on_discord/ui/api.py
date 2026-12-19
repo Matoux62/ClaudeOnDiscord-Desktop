@@ -120,5 +120,5 @@ class Api:
         return messages
 
     @endpoint
-    def send(self, channel_id: str, text: str) -> None:
-        self._bot.send(channel_id, text)
+    def send(self, channel_id: str, text: str, reply_to: str = "") -> None:
+        self._bot.send(channel_id, text, reply_to)

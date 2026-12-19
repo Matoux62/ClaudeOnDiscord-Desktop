@@ -7,6 +7,7 @@ export function mount(root) {
   let guildId = state.settings.last_guild;
   let channelId = "";
   let messages = [];
+  let replyTo = null;
 
   const side = h("nav", { class: "channels", "aria-label": "Channels" });
   const main = h("div", { class: "conversation" });
@@ -52,12 +53,25 @@ export function mount(root) {
     rows: 1, maxlength: 2000, "aria-label": "Message",
     oninput: fit,
     onkeydown: (e) => {
+      if (e.key === "Escape") setReply(null);
       if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
       e.preventDefault();
       sendButton.click();
     },
   });
   const sendButton = button("", send, { icon: "send", kind: "primary", title: "Send (Enter)" });
+
+  const replyBar = h("div", { class: "row small muted" });
+
+  function setReply(message) {
+    replyTo = message;
+    replyBar.hidden = !message;
+    if (!message) return;
+    replyBar.replaceChildren(
+      h("span", { class: "grow ellipsis" }, `Replying to ${message.author.name}: ${message.text}`),
+      button("", () => setReply(null), { icon: "x", kind: "quiet", title: "Cancel the reply" }));
+    input.focus();
+  }
 
   function fit() {
     input.style.height = "auto";
@@ -66,7 +80,8 @@ export function mount(root) {
 
   async function send() {
     if (!input.value.trim()) return;
-    await call("send", channelId, input.value);
+    await call("send", channelId, input.value, replyTo?.id || "");
+    setReply(null);
     input.value = "";
     fit();
   }
@@ -84,9 +99,11 @@ export function mount(root) {
       h("div", { class: "composer" },
         !state.status.bot?.content_intent && notice(
         "Discord hides message text from the bot. Turn on Message Content Intent in the Developer Portal (Bot tab), then reconnect the bot."),
+        replyBar,
         h("div", { class: "box" }, input, sendButton)));
     input.placeholder = c.writable ? `Write in #${c.name} as ${state.status.bot?.name}` : "The bot is not allowed to write here.";
     input.value = "";
+    setReply(null);
     fit();
     input.disabled = sendButton.disabled = !c.writable;
     list.replaceChildren(h("p", { class: "empty" }, "Loading messages…"));
@@ -127,7 +144,9 @@ export function mount(root) {
           f.image ? h("img", { class: "attachment", src: f.url, alt: f.name, loading: "lazy" }) : f.name)),
         m.stickers.map((s) => h("div", { class: "muted" }, `Sticker: ${s}`)),
         !m.text && m.embeds.map((e) => h("div", { class: "muted" }, e)),
-        empty && h("span", { class: "muted" }, state.status.bot?.content_intent ? "(empty message)" : "(text hidden by Discord)")));
+        empty && h("span", { class: "muted" }, state.status.bot?.content_intent ? "(empty message)" : "(text hidden by Discord)")),
+      channel()?.writable && h("div", { class: "tools" },
+        button("", () => setReply(m), { icon: "reply", kind: "quiet", title: "Reply" })));
   }
 
   function start() {
