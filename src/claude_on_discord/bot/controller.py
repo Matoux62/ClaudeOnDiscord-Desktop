@@ -14,6 +14,8 @@ from ..core.events import EventHub
 
 log = logging.getLogger(__name__)
 
+_RETRY_MIN, _RETRY_MAX = 5.0, 60.0
+
 
 class BotError(RuntimeError):
     pass
@@ -26,6 +28,7 @@ class BotController:
         self.client: discord.Client | None = None
         self._status: dict[str, Any] = {"state": "off", "text": "Offline", "bot": None}
         self._session: asyncio.Task | None = None
+        self._retry_in = _RETRY_MIN
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run_loop, name="bot", daemon=True).start()
 
@@ -67,7 +70,6 @@ class BotController:
 
     async def _connect(self) -> None:
         if not self.running:
-            self._set_status("connecting", "Connecting…")
             self._session = asyncio.create_task(self._run_session())
 
     async def _disconnect(self) -> None:
@@ -82,17 +84,22 @@ class BotController:
         self.hub.emit("status", **self._status)
 
     async def _run_session(self) -> None:
-        try:
-            await self._run_client(self.credentials.discord_token())
-            error = "Discord closed the connection."
-        except discord.LoginFailure:
-            error = "Discord rejected the token. Replace it in the Keys page."
-        except (OSError, aiohttp.ClientError):
-            error = "Discord is unreachable. Check your internet connection."
-        except Exception as exc:
-            log.exception("Bot session failed")
-            error = f"The bot stopped: {exc or type(exc).__name__}"
-        self._set_status("error", error, bot=None)
+        token = self.credentials.discord_token()
+        self._retry_in = _RETRY_MIN
+        while True:
+            self._set_status("connecting", "Connecting…")
+            try:
+                await self._run_client(token)
+            except discord.LoginFailure:
+                self._set_status("error", "Discord rejected the token. Replace it in the Keys page.", bot=None)
+                return
+            except (OSError, aiohttp.ClientError) as exc:
+                log.warning("Discord is unreachable: %s", exc)
+            except Exception:
+                log.exception("Bot session failed")
+            wait, self._retry_in = self._retry_in, min(self._retry_in * 2, _RETRY_MAX)
+            self._set_status("retrying", f"Offline, retrying in {wait:.0f} s")
+            await asyncio.sleep(wait)
 
     async def _run_client(self, token: str) -> None:
         intents = discord.Intents.none()
@@ -109,6 +116,7 @@ class BotController:
     def _register_handlers(self, client: discord.Client) -> None:
         def online() -> None:
             me = client.user
+            self._retry_in = _RETRY_MIN
             self._set_status("online", "Online", bot={
                 "id": str(me.id), "name": me.display_name, "avatar": me.display_avatar.with_size(128).url})
 

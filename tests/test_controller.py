@@ -6,6 +6,7 @@ import discord
 import pytest
 from conftest import TOKEN
 
+from claude_on_discord.bot import controller as module
 from claude_on_discord.bot.controller import BotController, BotError
 from claude_on_discord.core.credentials import CredentialStore
 from claude_on_discord.core.events import EventHub
@@ -22,12 +23,12 @@ def wait_until(condition, timeout=5.0):
 def bot(tmp_path, keyring):
     controller = BotController(CredentialStore(tmp_path / "keys.json", backend=keyring), EventHub())
     controller.tokens = []
-    controller.failure = None
+    controller.failures = []
 
     async def run_client(token):
         controller.tokens.append(token)
-        if controller.failure:
-            raise controller.failure
+        if controller.failures:
+            raise controller.failures.pop(0)
         await asyncio.Event().wait()
     controller._run_client = run_client
     yield controller
@@ -62,15 +63,41 @@ def test_restart_only_when_running(bot):
     assert bot.running
 
 
-@pytest.mark.parametrize(("failure", "message"), [
-    (discord.LoginFailure("no"), "rejected the token"),
-    (aiohttp.ClientConnectionError("no"), "unreachable"),
-    (ValueError("boom"), "boom"),
-])
-def test_failures_are_explained(bot, failure, message):
+def test_rejected_token_is_not_retried(bot):
     bot.credentials.set_discord_token(TOKEN)
-    bot.failure = failure
+    bot.failures = [discord.LoginFailure("no")]
     bot.connect()
     wait_until(lambda: not bot.running)
     status = bot.state()["status"]
-    assert status["state"] == "error" and message in status["text"]
+    assert status["state"] == "error" and "rejected the token" in status["text"]
+    assert len(bot.tokens) == 1
+
+
+def test_other_failures_are_retried(bot, monkeypatch):
+    monkeypatch.setattr(module, "_RETRY_MIN", 0.01)
+    bot.credentials.set_discord_token(TOKEN)
+    bot.failures = [aiohttp.ClientConnectionError("no"), OSError("no"), ValueError("boom")]
+    bot.connect()
+    wait_until(lambda: len(bot.tokens) == 4)
+    assert bot.running
+    assert [e["data"]["state"] for e in bot.hub.poll(0)["events"]] == ["connecting", "retrying"] * 3 + ["connecting"]
+
+
+def test_retry_delay_grows_up_to_a_limit(bot, monkeypatch):
+    monkeypatch.setattr(module, "_RETRY_MIN", 0.01)
+    monkeypatch.setattr(module, "_RETRY_MAX", 0.03)
+    bot.credentials.set_discord_token(TOKEN)
+    bot.failures = [OSError("no")] * 4
+    bot.connect()
+    wait_until(lambda: len(bot.tokens) == 5)
+    assert bot._retry_in == 0.03
+
+
+def test_disconnect_stops_retrying(bot):
+    bot.credentials.set_discord_token(TOKEN)
+    bot.failures = [OSError("no")]
+    bot.connect()
+    wait_until(lambda: bot.state()["status"]["state"] == "retrying")
+    assert bot.state()["status"]["text"] == "Offline, retrying in 5 s"
+    bot.disconnect()
+    assert not bot.running and bot.state()["status"]["state"] == "off"
