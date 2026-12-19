@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 
 from . import config
@@ -56,3 +57,8 @@ def main() -> None:
         log.exception("Unexpected stop")
         windows.message_box(f"The app stopped because of an error. Details are in {config.LOG_FILE}")
         raise
+
+    # Everything is saved and closed. A normal exit would wait about 7 seconds for .NET to unload,
+    # and starting the app again meanwhile would do nothing.
+    logging.shutdown()
+    os._exit(0)
