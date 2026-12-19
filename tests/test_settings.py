@@ -37,3 +37,8 @@ def test_invalid_changes_are_rejected(path, bad):
 def test_damaged_file_falls_back_to_defaults(path, content):
     path.write_text(content, encoding="utf-8")
     assert Settings(path).all() == DEFAULTS
+
+
+def test_history_limit_is_clamped(path):
+    assert Settings(path).update({"history_limit": 500})["history_limit"] == 100
+    assert Settings(path).update({"history_limit": 0})["history_limit"] == 1

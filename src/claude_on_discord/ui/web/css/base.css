@@ -84,6 +84,8 @@ input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid
 .switch:checked { background: var(--accent); box-shadow: none; }
 .switch:checked::after { transform: translateX(18px); background: var(--on-accent); }
 
+input[type="range"] { width: 180px; accent-color: var(--accent); cursor: pointer; }
+.count { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
 .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--raised); }
 .segmented button { min-height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .segmented button:hover { color: var(--text); }

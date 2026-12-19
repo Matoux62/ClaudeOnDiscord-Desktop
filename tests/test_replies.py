@@ -163,3 +163,17 @@ def test_name_trigger_can_be_turned_off(world):
     w.receive(w.message("claude, you there?", name="Lea", uid=3))
     wait_until(lambda: sent(w))
     assert [c.mention_author for c in w.brain.contexts] == ["Lea"]
+
+
+def test_history_limit_and_older_own_messages(world):
+    w = world
+    w.settings.update({"history_limit": 2})
+    w.message("my old joke", uid=1)
+    w.message("too old")
+    w.message("three")
+    w.message("four")
+    w.bot.react("11")
+    wait_until(lambda: sent(w))
+    (ctx,) = w.brain.contexts
+    assert "three" in ctx.transcript and "four" in ctx.transcript and "old" not in ctx.transcript
+    assert ctx.own_older == ["my old joke"]

@@ -17,6 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "auto_channels": [],
     "reply_on_name": True,
     "effort": "medium",
+    "history_limit": 15,
     "last_guild": "",
     "last_channel": "",
 }
@@ -67,6 +68,10 @@ def _effort(v: Any) -> str:
     return v
 
 
+def _history(v: Any) -> int:
+    return max(1, min(int(v), 100))
+
+
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
     "accent": _accent,
@@ -75,6 +80,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "auto_channels": _ids,
     "reply_on_name": _bool,
     "effort": _effort,
+    "history_limit": _history,
     "last_guild": _id,
     "last_channel": _id,
 }

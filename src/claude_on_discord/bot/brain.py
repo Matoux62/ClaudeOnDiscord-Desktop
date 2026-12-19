@@ -28,10 +28,15 @@ class Context:
     now: str = ""
     mention_author: str | None = None
     last_is_mine: bool = False
+    own_older: list[str] | None = None
 
 
 def build_user_message(ctx: Context, bot_name: str) -> str:
     parts = [ctx.now] if ctx.now else []
+    if ctx.own_older:
+        older = "\n".join(f"- {t}" for t in ctx.own_older)
+        parts.append("Your own earlier messages in this channel, a bit older (to stay consistent and not repeat "
+                     f"yourself):\n<your_older_messages>\n{older}\n</your_older_messages>")
     parts.append(f"The latest messages in the channel, oldest first:\n<messages>\n{ctx.transcript}\n</messages>")
     if ctx.mention_author:
         task = f"{ctx.mention_author} mentioned you: reply directly to what they said to you."

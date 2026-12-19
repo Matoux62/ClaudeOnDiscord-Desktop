@@ -14,12 +14,14 @@ from ..core.credentials import CredentialStore
 from ..core.events import EventHub
 from ..core.settings import Settings
 from .brain import BrainError, ClaudeBrain, Context, check_key
-from .text import contains_name, message_view, now_sentence, transcript_line
+from .text import contains_name, message_view, now_sentence, readable, transcript_line
 
 log = logging.getLogger(__name__)
 
 _RETRY_MIN, _RETRY_MAX = 5.0, 60.0
-_HISTORY = 15
+# Looking further back than the messages Claude reads finds its older replies, so it does not repeat itself.
+_OWN_LOOKBACK = 60
+_OWN_OLDER_MAX = 8
 _AUTO_PAUSE = 3.0
 
 
@@ -329,7 +331,9 @@ class BotController:
 
     async def _react(self, channel: discord.TextChannel, trigger: discord.Message | None) -> None:
         me_id = self.client.user.id
-        messages = [m async for m in channel.history(limit=_HISTORY)][::-1]
+        limit = self.settings.get("history_limit")
+        fetched = [m async for m in channel.history(limit=max(limit, _OWN_LOOKBACK))][::-1]
+        messages = fetched[-limit:]
         if not messages:
             raise BotError("there is nothing to read in this channel.")
         if not trigger and not self.client.intents.message_content and not any(
@@ -344,11 +348,13 @@ class BotController:
         target = trigger or next((m for m in since_me if not m.author.bot and self._mentions_me(m)), None)
 
         now = datetime.now().astimezone()
+        own_older = [readable(m, self._name_of, now) for m in fetched[:-limit] if m.author.id == me_id and m.content]
         context = Context(
             transcript="\n".join(transcript_line(m, me_id, self._name_of, now) for m in messages),
             now=now_sentence(now),
             mention_author=self._name_of(target.author) if target else None,
             last_is_mine=target is None and not since_me,
+            own_older=own_older[-_OWN_OLDER_MAX:],
         )
         async with channel.typing():
             text = await self.brain.reply(context)

@@ -74,6 +74,12 @@ function bot() {
     },
   }, state.models.map((m) => h("option", { value: m.id, selected: m.id === state.settings.claude_model }, m.label)));
   showHint();
+  const count = h("output", { class: "count" }, String(state.settings.history_limit));
+  const range = h("input", {
+    type: "range", min: 1, max: 100, value: state.settings.history_limit, "aria-label": "Messages read",
+    oninput: () => { count.textContent = range.value; },
+    onchange: () => save({ history_limit: Number(range.value) }),
+  });
   return h("section", { class: "card list" },
     h("h2", {}, "Bot"),
     setting("Bot name", "The name Claude goes by on your server.", name),
@@ -82,5 +88,6 @@ function bot() {
     setting("Model", modelHint, model),
     setting("Thinking", "More thinking gives better replies, but slower and more expensive ones.",
       segmented([["low", "Low"], ["medium", "Medium"], ["high", "High"]], state.settings.effort,
-        (v) => save({ effort: v }), "Thinking")));
+        (v) => save({ effort: v }), "Thinking")),
+    setting("Messages read", "How many channel messages Claude reads before it replies.", [range, count]));
 }
