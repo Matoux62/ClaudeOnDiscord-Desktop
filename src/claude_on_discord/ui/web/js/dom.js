@@ -109,6 +109,8 @@ export const fmt = {
     if (d.toDateString() === new Date().toDateString()) return fmt.time(ts);
     return `${d.toLocaleDateString("en", { day: "numeric", month: "short" })}, ${fmt.time(ts)}`;
   },
+  day: (iso, long = false) => new Date(`${iso}T12:00`).toLocaleDateString("en",
+    long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short" }),
   int: (n) => Math.round(n).toLocaleString("en"),
   compact: (n) => (n < 10000 ? fmt.int(n)
     : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n)),

@@ -33,6 +33,9 @@ _TOTALS = """COUNT(*) AS calls, COALESCE(SUM(cost), 0) AS cost,
     COALESCE(AVG(CASE WHEN ok THEN seconds END), 0) AS seconds"""
 
 
+_EMPTY = {"calls": 0, "cost": 0, "input": 0, "output": 0, "errors": 0, "unpriced": 0, "seconds": 0}
+
+
 def _midnight(day: date) -> float:
     return datetime.combine(day, datetime.min.time()).timestamp()
 
@@ -72,11 +75,19 @@ class UsageStore:
         key_sql, key_args = (" AND key_id = ?", [key_id]) if key_id else ("", [])
         where, args = f"WHERE ts >= ?{key_sql}", [start, *key_args]
 
+        by_day = {r["day"]: r for r in self._query(
+            f"SELECT date(ts, 'unixepoch', 'localtime') AS day, {_TOTALS} FROM calls {where} GROUP BY day", args)}
+        series = []
+        for i in range(days):
+            day = (first + timedelta(days=i)).isoformat()
+            series.append({**_EMPTY, **by_day.get(day, {}), "day": day})
+
         return {
             "days": days,
             "total": self._query(f"SELECT {_TOTALS} FROM calls {where}", args)[0],
             "previous": self._query(
                 f"SELECT {_TOTALS} FROM calls WHERE ts >= ? AND ts < ?{key_sql}", [before, start, *key_args])[0],
+            "series": series,
             "month_cost": self.month_cost(),
         }
 

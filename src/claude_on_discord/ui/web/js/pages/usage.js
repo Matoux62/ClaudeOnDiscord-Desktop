@@ -1,11 +1,26 @@
 import { call, state } from "../api.js";
+import { barChart } from "../chart.js";
 import { button, fmt, h, segmented } from "../dom.js";
 
 const PERIODS = [["1", "Today"], ["7", "7 days"], ["30", "30 days"], ["90", "90 days"]];
 
+const METRICS = {
+  cost: { label: "Cost", value: (d) => d.cost, format: fmt.usd },
+  calls: { label: "Calls", value: (d) => d.calls, format: fmt.int },
+  tokens: { label: "Tokens", value: (d) => d.input + d.output, format: fmt.compact },
+};
+
+const table = (column, rows) => h("table", {},
+  h("thead", {}, h("tr", {}, h("th", {}, column),
+    ["Calls", "Tokens", "Cost"].map((title) => h("th", { class: "num" }, title)))),
+  h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, r.name), h("td", { class: "num" }, fmt.int(r.calls)),
+    h("td", { class: "num" }, fmt.compact(r.input + r.output)), h("td", { class: "num" }, fmt.usd(r.cost))))));
+
 export function mount(root) {
   let days = "30";
   let keyId = "";
+  let metric = "cost";
+  let view = "chart";
   let report = null;
 
   const content = h("div", { class: "sections" });
@@ -42,11 +57,33 @@ export function mount(root) {
         tile("Estimated cost", fmt.usd(total.cost), change),
         tile("Calls", fmt.int(total.calls), total.errors ? `${fmt.int(total.errors)} failed` : "no errors"),
         tile("Tokens read", fmt.compact(total.input), "prompt and messages"),
-        tile("Tokens written", fmt.compact(total.output), "thinking included")));
+        tile("Tokens written", fmt.compact(total.output), "thinking included")),
+      dailyCard());
     if (total.unpriced) {
       content.append(h("p", { class: "muted small" },
         `${fmt.int(total.unpriced)} calls used a model with an unknown price and are not in the cost.`));
     }
+  }
+
+  function dailyCard() {
+    const body = h("div");
+    const redraw = () => {
+      const days = [...report.series].reverse().filter((d) => d.calls).map((d) => ({ ...d, name: fmt.day(d.day, true) }));
+      if (!days.length) body.replaceChildren(h("p", { class: "empty" }, "No calls in this period."));
+      else if (view === "table") body.replaceChildren(h("div", { class: "scroll" }, table("Day", days)));
+      else body.replaceChildren(barChart(report.series, METRICS[metric], body.clientWidth));
+    };
+    let width = 0;
+    new ResizeObserver(() => {
+      if (!body.clientWidth || body.clientWidth === width) return;
+      width = body.clientWidth;
+      redraw();
+    }).observe(body);
+    return h("section", { class: "card" },
+      h("div", { class: "row" }, h("h2", { class: "grow" }, "Per day"),
+        segmented(Object.entries(METRICS).map(([k, m]) => [k, m.label]), metric, (v) => { metric = v; redraw(); }, "Metric"),
+        segmented([["chart", "Chart"], ["table", "Table"]], view, (v) => { view = v; redraw(); }, "View")),
+      body);
   }
 
   load();

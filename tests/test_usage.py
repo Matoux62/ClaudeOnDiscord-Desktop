@@ -47,3 +47,9 @@ def test_totals(filled):
     assert report["previous"]["cost"] == 4.0
     assert filled.report(7, "k2")["total"]["calls"] == 1
     assert report["month_cost"] >= 1.0
+
+
+def test_daily_series_includes_quiet_days(filled):
+    series = filled.report(7)["series"]
+    assert len(series) == 7
+    assert series[-1]["calls"] == 3 and series[0]["cost"] == 2.0 and series[3]["calls"] == 0
