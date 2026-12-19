@@ -9,3 +9,11 @@ def test_page_files_exist():
     assert files
     assert [f for f in files if not (config.WEB_DIR / f).is_file()] == []
     assert config.ICON_FILE.is_file()
+
+
+def test_script_imports_exist():
+    scripts = list((config.WEB_DIR / "js").rglob("*.js"))
+    assert scripts
+    for script in scripts:
+        for target in re.findall(r'from "([^"]+)"', script.read_text(encoding="utf-8")):
+            assert (script.parent / target).is_file(), f"{script.name}: {target}"
