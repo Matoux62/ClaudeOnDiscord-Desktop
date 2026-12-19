@@ -5,10 +5,12 @@ import logging
 import time
 import webbrowser
 from collections.abc import Callable
+from pathlib import Path
 
 from .. import config
 from ..bot.brain import BrainError
 from ..bot.controller import BotController, BotError
+from ..core import jsonfile
 from ..core.credentials import CredentialError, CredentialStore
 from ..core.events import EventHub
 from ..core.names import NameStore
@@ -42,7 +44,7 @@ def endpoint(method: Callable) -> Callable:
 class Api:
     def __init__(self, settings: Settings, credentials: CredentialStore, names: NameStore,
                  prompts: PromptStore, usage: UsageStore, hub: EventHub, bot: BotController,
-                 paint_title_bar: Callable[[str, str, bool], None]) -> None:
+                 paint_title_bar: Callable[[str, str, bool], None], pick_folder: Callable[[], str | None]) -> None:
         self._settings = settings
         self._credentials = credentials
         self._names = names
@@ -51,6 +53,7 @@ class Api:
         self._hub = hub
         self._bot = bot
         self._paint_title_bar = paint_title_bar
+        self._pick_folder = pick_folder
 
     @endpoint
     def snapshot(self) -> dict:
@@ -209,3 +212,16 @@ class Api:
     def import_credentials(self) -> dict:
         self._credentials.import_legacy()
         return self._credentials.public()
+
+    @endpoint
+    def import_folder(self) -> dict | None:
+        folder = self._pick_folder()
+        if not folder:
+            return None
+        base = Path(folder)
+        base = base / "data" if (base / "data").is_dir() else base
+        prompts, names = jsonfile.read(base / "prompts.json"), jsonfile.read(base / "names.json")
+        if not prompts and not names:
+            raise ValueError("This folder has no prompts.json or names.json file.")
+        return {"added_prompts": self._prompts.import_presets(prompts), "added_names": self._names.merge(names),
+                "prompts": self._prompts.public()}

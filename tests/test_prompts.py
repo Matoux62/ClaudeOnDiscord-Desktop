@@ -39,3 +39,12 @@ def test_damaged_file_is_ignored(tmp_path):
     path.write_text('{"active": {"text": "Gone"}, "presets": {"text": {"Ok": "x", "Bad": 3}}}', encoding="utf-8")
     store = PromptStore(path)
     assert names(store) == [BUILTIN, "Ok"] and store.get(TEXT) == DEFAULT_TEXT
+
+
+def test_import_keeps_existing_prompts(prompts):
+    prompts.create(TEXT, "Funny", "mine")
+    old = {"presets": {"voice": {"V": "x"}, "text": {"Funny": "{nom_bot} jokes", "Serious": "hm"}}}
+    assert prompts.import_presets(old) == 2
+    assert prompts.import_presets(old) == 0
+    texts = {p["name"]: p["text"] for p in prompts.public()[TEXT]["prompts"] if not p["builtin"]}
+    assert texts == {"Funny": "mine", "Funny 2": "{bot_name} jokes", "Serious": "hm"}

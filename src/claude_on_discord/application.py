@@ -28,7 +28,8 @@ class Application:
         hub = EventHub()
         brain = ClaudeBrain(self.settings, self.credentials, prompts, self.usage, hub)
         self.bot = BotController(self.settings, self.credentials, names, brain, hub)
-        api = Api(self.settings, self.credentials, names, prompts, self.usage, hub, self.bot, self._paint_title_bar)
+        api = Api(self.settings, self.credentials, names, prompts, self.usage, hub, self.bot, self._paint_title_bar,
+                  self._pick_folder)
         self._quitting = False
         self._visible = not background
         self.window = webview.create_window(
@@ -79,6 +80,10 @@ class Application:
 
     def _paint_title_bar(self, background: str, text: str, dark: bool) -> None:
         windows.paint_title_bar(self.window.native.Handle.ToInt64(), background, text, dark)
+
+    def _pick_folder(self) -> str | None:
+        result = self.window.create_file_dialog(webview.FileDialog.FOLDER)
+        return result[0] if result else None
 
     def _toggle_bot(self) -> None:
         try:

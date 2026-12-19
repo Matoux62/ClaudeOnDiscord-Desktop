@@ -114,6 +114,13 @@ function data() {
         state.settings = await call("reset_memory");
         toast("Memory cleared.");
       })),
+    setting("Prompts and nicknames", "Copy them from the folder of the old ClaudeOnDiscord project.",
+      button("Import a folder", async () => {
+        const result = await call("import_folder");
+        if (!result) return;
+        state.prompts = result.prompts;
+        toast(`Imported ${result.added_prompts} prompts and ${result.added_names} nicknames.`);
+      })),
     setting("Usage history", "Resets the Usage page, including the amount counted toward the monthly limit.",
       button("Clear history", async () => {
         const ok = await ask({

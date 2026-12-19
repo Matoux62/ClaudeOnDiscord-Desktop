@@ -25,3 +25,12 @@ class NameStore:
             else:
                 self._names.pop(str(user_id), None)
             jsonfile.write(self._path, self._names)
+
+    def merge(self, names: dict) -> int:
+        with self._lock:
+            new = {str(k): str(v)[:40] for k, v in names.items()
+                   if str(k).isdigit() and str(v).strip() and str(k) not in self._names}
+            if new:
+                self._names.update(new)
+                jsonfile.write(self._path, self._names)
+            return len(new)

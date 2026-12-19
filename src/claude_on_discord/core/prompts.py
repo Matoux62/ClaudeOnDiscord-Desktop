@@ -50,11 +50,18 @@ def render(template: str, bot_name: str) -> str:
     return template.replace("{bot_name}", bot_name)
 
 
+def _convert(text: str) -> str:
+    for old, new in (("{nom_bot}", "{bot_name}"), ("exclure_temporairement", "timeout_member")):
+        text = text.replace(old, new)
+    return text
+
+
 def _clean(data: dict, kind: str) -> dict[str, str]:
     presets = (data.get("presets") or {}).get(kind)
     if not isinstance(presets, dict):
         return {}
-    return {n[:MAX_NAME]: t for n, t in presets.items() if isinstance(t, str) and n.strip() and n != BUILTIN}
+    return {n[:MAX_NAME]: _convert(t) for n, t in presets.items()
+            if isinstance(t, str) and n.strip() and n != BUILTIN}
 
 
 class PromptStore:
@@ -130,6 +137,22 @@ class PromptStore:
             if self._active[kind] == name:
                 self._active[kind] = BUILTIN
             self._save()
+
+    def import_presets(self, data: dict) -> int:
+        added = 0
+        with self._lock:
+            for kind, presets in self._presets.items():
+                for name, text in _clean(data, kind).items():
+                    if text in presets.values():
+                        continue
+                    base, number = name[:MAX_NAME - 4], 2
+                    while name in presets:
+                        name, number = f"{base} {number}", number + 1
+                    presets[name] = text
+                    added += 1
+            if added:
+                self._save()
+        return added
 
     def public(self) -> dict:
         with self._lock:
