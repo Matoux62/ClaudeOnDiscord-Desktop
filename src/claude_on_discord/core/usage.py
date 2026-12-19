@@ -82,12 +82,18 @@ class UsageStore:
             day = (first + timedelta(days=i)).isoformat()
             series.append({**_EMPTY, **by_day.get(day, {}), "day": day})
 
+        def group(column: str) -> list[dict]:
+            return self._query(f"SELECT {column} AS name, {_TOTALS} FROM calls {where} GROUP BY {column}"
+                               " ORDER BY cost DESC, calls DESC LIMIT 12", args)
+
         return {
             "days": days,
             "total": self._query(f"SELECT {_TOTALS} FROM calls {where}", args)[0],
             "previous": self._query(
                 f"SELECT {_TOTALS} FROM calls WHERE ts >= ? AND ts < ?{key_sql}", [before, start, *key_args])[0],
             "series": series,
+            "models": group("model"),
+            "channels": group("channel"),
             "month_cost": self.month_cost(),
         }
 

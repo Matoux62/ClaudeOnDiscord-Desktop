@@ -16,6 +16,9 @@ const table = (column, rows) => h("table", {},
   h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, r.name), h("td", { class: "num" }, fmt.int(r.calls)),
     h("td", { class: "num" }, fmt.compact(r.input + r.output)), h("td", { class: "num" }, fmt.usd(r.cost))))));
 
+const breakdown = (title, column, rows) => h("section", { class: "card" }, h("h2", {}, title),
+  rows.length ? table(column, rows) : h("p", { class: "empty" }, "No calls in this period."));
+
 export function mount(root) {
   let days = "30";
   let keyId = "";
@@ -58,7 +61,10 @@ export function mount(root) {
         tile("Calls", fmt.int(total.calls), total.errors ? `${fmt.int(total.errors)} failed` : "no errors"),
         tile("Tokens read", fmt.compact(total.input), "prompt and messages"),
         tile("Tokens written", fmt.compact(total.output), "thinking included")),
-      dailyCard());
+      dailyCard(),
+      h("div", { class: "two-cols" },
+        breakdown("Per model", "Model", report.models.map((r) => ({ ...r, name: fmt.model(r.name) }))),
+        breakdown("Per channel", "Channel", report.channels)));
     if (total.unpriced) {
       content.append(h("p", { class: "muted small" },
         `${fmt.int(total.unpriced)} calls used a model with an unknown price and are not in the cost.`));

@@ -1,3 +1,5 @@
+import { state } from "./api.js";
+
 const ICONS = {
   home: "M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
   chat: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
@@ -111,6 +113,8 @@ export const fmt = {
   },
   day: (iso, long = false) => new Date(`${iso}T12:00`).toLocaleDateString("en",
     long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short" }),
+  model: (id) => state.models.find((m) => m.id === id)?.label
+    ?? id.replace(/^claude-/, "").replace(/-(\d+)-(\d+)$/, " $1.$2").replace(/^./, (c) => c.toUpperCase()),
   int: (n) => Math.round(n).toLocaleString("en"),
   compact: (n) => (n < 10000 ? fmt.int(n)
     : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n)),

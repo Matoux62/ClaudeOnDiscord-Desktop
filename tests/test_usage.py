@@ -53,3 +53,9 @@ def test_daily_series_includes_quiet_days(filled):
     series = filled.report(7)["series"]
     assert len(series) == 7
     assert series[-1]["calls"] == 3 and series[0]["cost"] == 2.0 and series[3]["calls"] == 0
+
+
+def test_breakdown_is_sorted_by_cost(filled):
+    report = filled.report(7)
+    assert [(m["name"], m["calls"]) for m in report["models"]] == [("claude-haiku-5-5", 3), ("claude-unknown-9", 1)]
+    assert [c["name"] for c in report["channels"]] == ["#a"]

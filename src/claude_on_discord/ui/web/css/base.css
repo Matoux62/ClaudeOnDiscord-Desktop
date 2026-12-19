@@ -186,6 +186,7 @@ button.author:hover { text-decoration: underline; }
 .chart .hit:hover + .bar, .chart .hit:focus + .bar { filter: brightness(1.2); }
 .tooltip { position: absolute; z-index: 2; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); box-shadow: 0 6px 20px rgb(0 0 0 / .25); white-space: nowrap; pointer-events: none; transform: translate(-50%, -100%); }
 .tooltip b { display: block; font-size: 15px; }
+.two-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .scroll { max-height: 300px; margin-top: 12px; overflow: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 8px 10px; text-align: left; font-size: 12.5px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -204,6 +205,7 @@ tr:last-child td { border-bottom: 0; }
 .welcome img { margin-bottom: 10px; }
 
 @media (max-width: 1080px) {
+  .two-cols { grid-template-columns: minmax(0, 1fr); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile:nth-child(3) { border-left: 0; }
   .tile:nth-child(n + 3) { border-top: 1px solid var(--line); }
