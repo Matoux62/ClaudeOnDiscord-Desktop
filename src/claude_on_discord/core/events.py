@@ -1,0 +1,29 @@
+from __future__ import annotations
+
+import threading
+from collections import deque
+from typing import Any
+
+
+class EventHub:
+    def __init__(self, size: int = 1000) -> None:
+        self._lock = threading.Lock()
+        self._events: deque[dict] = deque(maxlen=size)
+        self._seq = 0
+
+    @property
+    def seq(self) -> int:
+        with self._lock:
+            return self._seq
+
+    def emit(self, kind: str, **data: Any) -> None:
+        with self._lock:
+            self._seq += 1
+            self._events.append({"seq": self._seq, "kind": kind, "data": data})
+
+    def poll(self, after: int) -> dict:
+        with self._lock:
+            oldest = self._events[0]["seq"] if self._events else self._seq + 1
+            if after > self._seq or after < oldest - 1:
+                return {"seq": self._seq, "reset": True, "events": []}
+            return {"seq": self._seq, "reset": False, "events": [e for e in self._events if e["seq"] > after]}

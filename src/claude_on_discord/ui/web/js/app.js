@@ -1,5 +1,5 @@
-import { ready, refresh } from "./api.js";
-import { h, icon } from "./dom.js";
+import { call, ready, refresh, state } from "./api.js";
+import { button, h, icon, toast } from "./dom.js";
 import { applyTheme } from "./theme.js";
 import * as home from "./pages/home.js";
 import * as keys from "./pages/keys.js";
@@ -10,11 +10,15 @@ const PAGES = {
   keys: ["Keys", "key", keys],
   settings: ["Settings", "settings", settings],
 };
+const POLL_MS = 400;
 
 const sidebar = document.getElementById("sidebar");
 const root = document.getElementById("page");
+const botCard = h("div", { class: "bot-card" });
+let current = "home";
 
 function go(name) {
+  current = name;
   root.replaceChildren();
   root.scrollTop = 0;
   PAGES[name][2].mount(root);
@@ -24,12 +28,56 @@ function go(name) {
   }
 }
 
+function drawBot() {
+  const { bot, state: status, text } = state.status;
+  const label = status === "error" ? "Connection error" : text;
+  botCard.replaceChildren(
+    h("div", { class: "row" },
+      h("img", { class: "avatar", src: bot?.avatar || "app.png", alt: "" }),
+      h("div", { class: "grow" },
+        h("div", { class: "name ellipsis" }, bot?.name || "Claude on Discord"),
+        h("div", { class: "status", "data-state": status, title: text }, label))),
+    ["off", "error"].includes(status)
+      ? button("Connect", connect, { kind: "primary" })
+      : button("Disconnect", () => call("disconnect")),
+  );
+}
+
+async function connect() {
+  if (!state.credentials.discord) go("keys");
+  await call("connect");
+}
+
+async function poll() {
+  try {
+    const { seq, reset, events } = await call("poll", state.seq);
+    if (reset) {
+      await refresh();
+      drawBot();
+      go(current);
+    } else {
+      state.seq = seq;
+    }
+    for (const { kind, data } of events) {
+      if (kind !== "status") continue;
+      state.status = data;
+      drawBot();
+      if (data.state === "error") toast(data.text, "bad");
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  setTimeout(poll, POLL_MS);
+}
+
 await ready;
 await refresh();
 applyTheme();
+drawBot();
 sidebar.append(
-  h("div", { class: "brand" }, h("img", { src: "app.png", alt: "" }), "Claude on Discord"),
+  botCard,
   ...Object.entries(PAGES).map(([name, [label, iconName]]) =>
     h("button", { class: "nav", type: "button", "data-page": name, onclick: () => go(name) }, icon(iconName), label)),
 );
 go("home");
+poll();

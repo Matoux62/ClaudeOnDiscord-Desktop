@@ -5,7 +5,9 @@ import logging
 import webbrowser
 from collections.abc import Callable
 
+from ..bot.controller import BotController, BotError
 from ..core.credentials import CredentialStore
+from ..core.events import EventHub
 from ..core.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -20,7 +22,7 @@ def endpoint(method: Callable) -> Callable:
     def wrapper(self: Api, *args):
         try:
             return {"ok": True, "data": method(self, *args)}
-        except ValueError as exc:
+        except (BotError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
         except Exception as exc:
             log.exception("%s failed", method.__name__)
@@ -29,15 +31,34 @@ def endpoint(method: Callable) -> Callable:
 
 
 class Api:
-    def __init__(self, settings: Settings, credentials: CredentialStore,
+    def __init__(self, settings: Settings, credentials: CredentialStore, hub: EventHub, bot: BotController,
                  paint_title_bar: Callable[[str, str, bool], None]) -> None:
         self._settings = settings
         self._credentials = credentials
+        self._hub = hub
+        self._bot = bot
         self._paint_title_bar = paint_title_bar
 
     @endpoint
     def snapshot(self) -> dict:
-        return {"settings": self._settings.all(), "credentials": self._credentials.public()}
+        return {
+            "seq": self._hub.seq,
+            **self._bot.state(),
+            "settings": self._settings.all(),
+            "credentials": self._credentials.public(),
+        }
+
+    @endpoint
+    def poll(self, after: int) -> dict:
+        return self._hub.poll(int(after))
+
+    @endpoint
+    def connect(self) -> None:
+        self._bot.connect()
+
+    @endpoint
+    def disconnect(self) -> None:
+        self._bot.disconnect()
 
     @endpoint
     def update_settings(self, changes: dict) -> dict:
@@ -54,9 +75,11 @@ class Api:
     @endpoint
     def set_discord_token(self, token: str) -> dict:
         self._credentials.set_discord_token(token)
+        self._bot.restart()
         return self._credentials.public()
 
     @endpoint
     def delete_discord_token(self) -> dict:
+        self._bot.disconnect()
         self._credentials.delete_discord_token()
         return self._credentials.public()

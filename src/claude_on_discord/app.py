@@ -5,7 +5,9 @@ import mimetypes
 import webview
 
 from . import config
+from .bot.controller import BotController
 from .core.credentials import CredentialStore
+from .core.events import EventHub
 from .core.settings import Settings
 from .system import windows
 from .ui.api import Api
@@ -15,11 +17,16 @@ def main() -> None:
     # The Windows registry may map .js to text/plain, which makes browsers reject modules.
     mimetypes.add_type("text/javascript", ".js")
     settings = Settings()
+    credentials = CredentialStore()
+    hub = EventHub()
+    bot = BotController(credentials, hub)
 
     def paint_title_bar(background: str, text: str, dark: bool) -> None:
         windows.paint_title_bar(window.native.Handle.ToInt64(), background, text, dark)
 
+    api = Api(settings, credentials, hub, bot, paint_title_bar)
     window = webview.create_window(
-        config.APP_NAME, str(config.WEB_DIR / "index.html"), js_api=Api(settings, CredentialStore(), paint_title_bar),
+        config.APP_NAME, str(config.WEB_DIR / "index.html"), js_api=api,
         width=1240, height=800, min_size=(940, 620), background_color=config.THEMES[settings.get("theme")])
     webview.start(icon=str(config.ICON_FILE), private_mode=True)
+    bot.shutdown()

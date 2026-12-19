@@ -37,7 +37,7 @@ export function mount(root) {
 
   async function removeToken() {
     const ok = await ask({
-      title: "Delete the Discord token?", text: "You will need to paste it again to connect the bot.",
+      title: "Delete the Discord token?", text: "The bot will go offline. You will need to paste the token again to connect it.",
       confirm: "Delete", danger: true,
     });
     if (ok) update(await call("delete_discord_token"));

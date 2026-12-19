@@ -1,0 +1,19 @@
+from claude_on_discord.core.events import EventHub
+
+
+def test_poll_returns_only_new_events():
+    hub = EventHub()
+    hub.emit("a", x=1)
+    hub.emit("b")
+    assert hub.poll(0)["events"][0] == {"seq": 1, "kind": "a", "data": {"x": 1}}
+    assert [e["kind"] for e in hub.poll(1)["events"]] == ["b"]
+    assert hub.poll(2) == {"seq": 2, "reset": False, "events": []}
+
+
+def test_poll_asks_for_a_reset_when_events_were_missed():
+    hub = EventHub(size=2)
+    for _ in range(5):
+        hub.emit("a")
+    assert hub.poll(3)["reset"] is False
+    assert hub.poll(2)["reset"] is True
+    assert hub.poll(99)["reset"] is True
