@@ -1,6 +1,6 @@
 import { save, state } from "../api.js";
 import { h, setting, toast } from "../dom.js";
-import { THEMES, applyTheme } from "../theme.js";
+import { THEMES, applyTheme, contrast, cssColor } from "../theme.js";
 
 export function mount(root) {
   root.append(h("div", { class: "page" },
@@ -14,20 +14,37 @@ export function mount(root) {
 }
 
 function appearance() {
+  const color = h("input", { type: "color", "aria-label": "Accent color", onchange: () => change({ accent: color.value }) });
+  const reset = h("button", { class: "btn", type: "button", onclick: () => change({ accent: "" }) }, "Use theme color");
+  const help = h("div", { class: "muted small" });
   const grid = h("div", { class: "themes" }, THEMES.map(([id, label]) => h("button", {
-    class: "theme", type: "button", "data-theme": id, "aria-pressed": String(id === state.settings.theme),
-    onclick: async () => {
-      try {
-        await save({ theme: id });
-      } catch (e) {
-        toast(e.message, "bad");
-        return;
-      }
-      applyTheme();
-      for (const b of grid.children) b.setAttribute("aria-pressed", String(b.dataset.theme === id));
-    },
+    class: "theme", type: "button", "data-theme": id, onclick: () => change({ theme: id }),
   }, h("span", { class: "sample", "aria-hidden": "true" }, h("i"), h("span", {}, h("b"), h("b"))), label)));
-  return h("section", { class: "card" }, h("h2", {}, "Theme"), grid);
+
+  async function change(changes) {
+    try {
+      await save(changes);
+    } catch (e) {
+      toast(e.message, "bad");
+    }
+    applyTheme();
+    update();
+  }
+
+  function update() {
+    const { theme, accent } = state.settings;
+    for (const b of grid.children) b.setAttribute("aria-pressed", String(b.dataset.theme === theme));
+    color.value = cssColor("--accent");
+    reset.hidden = !accent;
+    help.textContent = contrast(cssColor("--accent"), cssColor("--panel")) < 3
+      ? "This color is hard to see on this theme." : "Used to highlight buttons and selected items.";
+  }
+
+  update();
+  return h("section", { class: "card" }, h("h2", {}, "Theme"), grid,
+    h("div", { class: "setting" },
+      h("div", {}, h("div", { class: "title" }, "Accent color"), help),
+      h("div", { class: "control" }, reset, color)));
 }
 
 function bot() {

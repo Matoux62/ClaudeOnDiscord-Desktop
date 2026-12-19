@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body { height: 100%; margin: 0; }
 body {
@@ -43,12 +44,18 @@ input[type="text"] {
 }
 input:focus-visible { outline-offset: -1px; }
 
+input[type="color"] { width: 44px; height: 34px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--text); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+
 .setting { display: flex; align-items: center; gap: 24px; }
 .setting > :first-child { flex: 1; min-width: 0; }
 .setting .title { font-weight: 500; }
-.setting .control { flex: none; width: 260px; }
+.setting .control { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.setting .control:has(input[type="text"]) { width: 260px; }
 
-.themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .theme { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .theme .sample { display: grid; grid-template-columns: 14px 1fr; gap: 6px; height: 44px; }
 .theme .sample i { border-radius: 4px; background: var(--panel); border: 1px solid var(--line); }

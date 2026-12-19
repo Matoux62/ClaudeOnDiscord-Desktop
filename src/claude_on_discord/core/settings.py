@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -10,6 +11,7 @@ from . import jsonfile
 
 DEFAULTS: dict[str, Any] = {
     "theme": "midnight",
+    "accent": "",
     "bot_name": "Claude",
 }
 
@@ -18,6 +20,12 @@ def _theme(v: Any) -> str:
     if not isinstance(v, str) or v not in config.THEMES:
         raise ValueError("This theme does not exist.")
     return v
+
+
+def _accent(v: Any) -> str:
+    if v == "" or (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)):
+        return v
+    raise ValueError("The accent color must look like #1a2b3c.")
 
 
 def _bot_name(v: Any) -> str:
@@ -29,6 +37,7 @@ def _bot_name(v: Any) -> str:
 
 _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "theme": _theme,
+    "accent": _accent,
     "bot_name": _bot_name,
 }
 
