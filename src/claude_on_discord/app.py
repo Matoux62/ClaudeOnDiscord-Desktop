@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import mimetypes
+from logging.handlers import RotatingFileHandler
 
 import webview
 
@@ -17,7 +19,19 @@ from .system import windows
 from .ui.api import Api
 
 
+def setup_logging() -> None:
+    config.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(config.LOG_FILE, maxBytes=1_000_000, backupCount=2, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    root.addHandler(handler)
+    for noisy in ("discord", "httpx", "httpx2", "httpcore", "httpcore2", "anthropic"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
 def main() -> None:
+    setup_logging()
     # The Windows registry may map .js to text/plain, which makes browsers reject modules.
     mimetypes.add_type("text/javascript", ".js")
     settings = Settings()
