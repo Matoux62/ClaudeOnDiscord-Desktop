@@ -30,6 +30,7 @@ class Application:
         self.bot = BotController(self.settings, self.credentials, names, brain, hub)
         api = Api(self.settings, self.credentials, names, prompts, self.usage, hub, self.bot, self._paint_title_bar)
         self._quitting = False
+        self._visible = not background
         self.window = webview.create_window(
             config.APP_NAME, str(config.WEB_DIR / "index.html"), js_api=api,
             width=1240, height=800, min_size=(940, 620), hidden=background, text_select=True,
@@ -52,6 +53,7 @@ class Application:
         self.usage.close()
 
     def show(self) -> None:
+        self._visible = True
         self.window.show()
         if str(self.window.native.WindowState) == "Minimized":
             self.window.restore()
@@ -63,6 +65,7 @@ class Application:
     def _on_closing(self) -> bool:
         if self._quitting or not self.settings.get("close_to_tray"):
             return True
+        self._visible = False
         self.window.hide()
         return False
 
@@ -89,3 +92,7 @@ class Application:
     def _on_event(self, kind: str, data: dict) -> None:
         if kind == "status":
             self.tray.set_status(data["text"])
+            if data["state"] == "error" and not self._visible:
+                self.tray.notify(data["text"])
+        elif kind == "intercept" and not self._visible:
+            self.tray.notify(f"Reply to review in #{data['channel_name']}: {data['text']}")
