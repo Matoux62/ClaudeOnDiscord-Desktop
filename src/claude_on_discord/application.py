@@ -41,6 +41,8 @@ class Application:
 
     def run(self) -> None:
         self.tray.start()
+        if self.settings.get("autoconnect") and self.credentials.discord_token():
+            self.bot.connect()
         # The Windows registry may map .js to text/plain, which makes browsers reject modules.
         mimetypes.add_type("text/javascript", ".js")
         webview.start(icon=str(config.ICON_FILE), private_mode=True)

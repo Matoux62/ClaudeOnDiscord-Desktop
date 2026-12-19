@@ -23,6 +23,7 @@ DEFAULTS: dict[str, Any] = {
     "timeout_enabled": True,
     "monthly_budget": 0.0,
     "close_to_tray": True,
+    "autoconnect": True,
     "last_guild": "",
     "last_channel": "",
 }
@@ -102,6 +103,7 @@ _VALIDATORS: dict[str, Callable[[Any], Any]] = {
     "timeout_enabled": _bool,
     "monthly_budget": _budget,
     "close_to_tray": _bool,
+    "autoconnect": _bool,
     "last_guild": _id,
     "last_channel": _id,
 }

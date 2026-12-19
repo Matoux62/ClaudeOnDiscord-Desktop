@@ -55,6 +55,7 @@ const flag = (key, label) => toggle(state.settings[key], (on) => save({ [key]: o
 function system() {
   return h("section", { class: "card list" },
     h("h2", {}, "Windows"),
+    setting("Connect the bot when the app starts", null, flag("autoconnect", "Connect the bot when the app starts")),
     setting("Keep the bot running when the window is closed", "To really quit, right-click the icon near the clock.",
       flag("close_to_tray", "Keep the bot running when the window is closed")));
 }
